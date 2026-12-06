@@ -28,16 +28,15 @@ const FACES = [
   { n: [-1, 0, 0], verts: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 2, v: 1 },
   { n: [0, 1, 0], verts: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 2 },
   { n: [0, -1, 0], verts: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 2 },
-  { n: [0, 0, 1], verts: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 1 },
-  { n: [0, 0, -1], verts: [[1, 0, 1], [0, 0, 1], [0, 1, 1], [1, 1, 1]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 1 },
+  { n: [0, 0, 1], verts: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 1 },
+  { n: [0, 0, -1], verts: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]], u: 0, v: 1 },
 ];
 
 export class World {
-  constructor(scene, material, radius = 6, allFaces = false) {
+  constructor(scene, material, radius = 6) {
     this.scene = scene;
     this.material = material;
     this.radius = radius;
-    this.allFaces = allFaces;
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
     this.dirty = new Set();
@@ -100,9 +99,8 @@ export class World {
 
     let edits = this.editsByChunk.get(key);
     if (!edits) { edits = new Map(); this.editsByChunk.set(key, edits); }
-    // Record every edit, including blocks that match the generated terrain, so a
-    // player-placed grass block can be told apart from natural ground.
-    edits.set(idx, id);
+    if (id === defaultId(y)) edits.delete(idx); else edits.set(idx, id);
+    if (!edits.size) this.editsByChunk.delete(key);
 
     // Rebuild neighbours when an edit touches a chunk seam.
     if (lx === 0) this.markDirty(cx - 1, cz);
@@ -142,7 +140,7 @@ export class World {
       const idx = (x - cx * CHUNK) + (z - cz * CHUNK) * CHUNK + y * CS2;
       let edits = this.editsByChunk.get(key);
       if (!edits) { edits = new Map(); this.editsByChunk.set(key, edits); }
-      edits.set(idx, id);
+      if (id === defaultId(y)) edits.delete(idx); else edits.set(idx, id);
       const ch = this.chunks.get(key);
       if (ch) ch.data[idx] = id;
     }
@@ -153,7 +151,6 @@ export class World {
   geometryFor(ch) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const editMap = this.editsByChunk.get(KEY(cx, cz));
     const positions = [], normals = [], uvs = [], layers = [], aos = [], indices = [];
     let vcount = 0;
 
@@ -167,16 +164,10 @@ export class World {
           if (!id) continue;
           const block = BLOCKS[id];
           const wx = ox + x, wz = oz + z;
-          const edited = editMap ? editMap.has(x + z * CHUNK + y * CS2) : false;
-          // Built blocks (anything at or above the surface, edited, or not the
-          // natural terrain block) render all six faces. This guarantees a
-          // watertight surface and build base, even around a phantom neighbour.
-          const forceAll = this.allFaces || y >= SURFACE || edited || id !== defaultId(y);
-
           for (let f = 0; f < 6; f++) {
             const face = FACES[f];
             const n = face.n;
-            if (!forceAll && solid(wx + n[0], y + n[1], wz + n[2])) continue;
+            if (solid(wx + n[0], y + n[1], wz + n[2])) continue;
 
             const bx = wx + n[0], by = y + n[1], bz = wz + n[2];
             const layer = faceLayer(block, f);

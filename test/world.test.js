@@ -61,50 +61,43 @@ world2.refreshAround(origin, true);
 assert.equal(world2.getBlock(5, 9, 5), 4, 'edit applied when chunk loads');
 assert.equal(world2.geometryFor(world2.chunks.get('0,0')).getAttribute('position').count > 0, true);
 
-console.log('· built blocks are watertight');
+console.log('· block faces face outward');
 const built = new World(scene, material, 0);
 built.refreshAround(origin, true);
-built.setBlock(4, 9, 4, 4);
+built.setBlock(4, 20, 4, 4); // floating: all six faces
+built.setBlock(6, 9, 6, 4);  // on the ground: five faces (bottom hidden)
 built.update(origin, 1000);
 const bg = [...built.chunks.values()].find((c) => c.mesh).mesh.geometry;
 const bpos = bg.getAttribute('position');
 const bnor = bg.getAttribute('normal');
 const bidx = bg.index;
-const normals = new Set();
-for (let i = 0; i < bidx.count; i += 6) {
-  let inside = true;
-  let normal = null;
-  for (let k = 0; k < 6; k++) {
-    const v = bidx.getX(i + k);
-    const x = bpos.getX(v), y = bpos.getY(v), z = bpos.getZ(v);
-    if (x < 4 || x > 5 || y < 9 || y > 10 || z < 4 || z > 5) { inside = false; break; }
-    if (normal === null) normal = [Math.round(bnor.getX(v)), Math.round(bnor.getY(v)), Math.round(bnor.getZ(v))].join(',');
+function facesOf(x0, y0, z0) {
+  const out = [];
+  for (let i = 0; i < bidx.count; i += 6) {
+    let inside = true;
+    let n = null;
+    let cx = 0, cy = 0, cz = 0;
+    for (let k = 0; k < 6; k++) {
+      const v = bidx.getX(i + k);
+      const x = bpos.getX(v), y = bpos.getY(v), z = bpos.getZ(v);
+      if (x < x0 || x > x0 + 1 || y < y0 || y > y0 + 1 || z < z0 || z > z0 + 1) { inside = false; break; }
+      cx += x; cy += y; cz += z;
+      if (n === null) n = [bnor.getX(v), bnor.getY(v), bnor.getZ(v)];
+    }
+    if (!inside || !n) continue;
+    cx /= 6; cy /= 6; cz /= 6;
+    const outward = (cx - (x0 + 0.5)) * n[0] + (cy - (y0 + 0.5)) * n[1] + (cz - (z0 + 0.5)) * n[2];
+    out.push({ n: n.map((v) => Math.round(v)).join(','), outward });
   }
-  if (inside && normal) normals.add(normal);
+  return out;
 }
-assert.equal(normals.size, 6, 'placed block renders all six faces');
-
-console.log('· surface blocks are watertight');
-const surf = new World(scene, material, 0);
-surf.refreshAround(origin, true);
-surf.update(origin, 1000);
-const sg = [...surf.chunks.values()].find((c) => c.mesh).mesh.geometry;
-const spos = sg.getAttribute('position');
-const snor = sg.getAttribute('normal');
-const sidx = sg.index;
-const surfNormals = new Set();
-for (let i = 0; i < sidx.count; i += 6) {
-  let inside = true;
-  let normal = null;
-  for (let k = 0; k < 6; k++) {
-    const v = sidx.getX(i + k);
-    const x = spos.getX(v), y = spos.getY(v), z = spos.getZ(v);
-    if (x < 4 || x > 5 || y < 8 || y > 9 || z < 4 || z > 5) { inside = false; break; }
-    if (normal === null) normal = [Math.round(snor.getX(v)), Math.round(snor.getY(v)), Math.round(snor.getZ(v))].join(',');
-  }
-  if (inside && normal) surfNormals.add(normal);
-}
-assert.equal(surfNormals.size, 6, 'surface block renders all six faces');
+const floating = facesOf(4, 20, 4);
+assert.equal(floating.length, 6, 'floating block has six faces');
+for (const f of floating) assert.ok(f.outward > 0, 'face ' + f.n + ' points outward');
+const grounded = facesOf(6, 9, 6);
+assert.equal(grounded.length, 5, 'grounded block has five faces (bottom hidden)');
+assert.ok(!grounded.some((f) => f.n === '0,-1,0'), 'grounded block bottom is culled');
+for (const f of grounded) assert.ok(f.outward > 0, 'grounded face ' + f.n + ' points outward');
 
 console.log('· player physics');
 const player = new Player(world);
