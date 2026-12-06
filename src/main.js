@@ -20,7 +20,7 @@ const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxT
 let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat;
 let particles, highlight;
 let entered = false, inputLocked = false;
-let skyMode = 'auto', timeOfDay = 8.6;
+let skyMode = 'auto', timeOfDay = 8.6, nightVariant = 0;
 let soundOn = true;
 let inv = {};
 let dirtySave = false, saveClock = 0, ignoreSave = false;
@@ -62,6 +62,12 @@ hud = new HUD({
       try { document.exitPointerLock?.(); } catch { /* ignore */ }
       hud.setStatus({ ...statusData(), force: true });
     }
+  },
+  onNight: (variant) => {
+    nightVariant = Math.max(0, Math.min(4, Number(variant) || 0));
+    sky.setNightVariant(nightVariant);
+    dirtySave = true;
+    hud.toast('Night sky: ' + sky.variant.name, 1500);
   },
   onSky: (mode) => {
     skyMode = mode;
@@ -132,6 +138,8 @@ async function boot() {
     hud.setSelected(hud.selected);
     hud.setSkyMode(skyMode);
     hud.setWeatherMode('auto');
+    sky.setNightVariant(nightVariant);
+    hud.setNightVariant(nightVariant);
 
     hud.setProgress(0.84, 'Planting the flatlands…');
     buildParticles();
@@ -796,6 +804,7 @@ function readSave() {
   }
   if (Number.isFinite(d.slot)) hud.setSelected(Math.max(0, Math.min(8, d.slot)));
   if (Number.isFinite(d.time) && d.time >= 0 && d.time < 24) timeOfDay = d.time;
+  if (Number.isFinite(d.nightVariant)) nightVariant = Math.max(0, Math.min(4, d.nightVariant));
   if (typeof d.sky === 'string' && ['auto', 'day', 'sunset', 'night'].includes(d.sky)) {
     skyMode = d.sky;
     if (skyMode === 'day') timeOfDay = 12;
@@ -826,6 +835,7 @@ function saveNow() {
       slot: hud.selected,
       time: timeOfDay,
       sky: skyMode,
+      nightVariant,
       weather: weather ? weather.mode : 'auto',
       pos: [player.pos.x, player.pos.y, player.pos.z],
       yaw: player.yaw,

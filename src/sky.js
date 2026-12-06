@@ -42,7 +42,9 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform vec3 sunDir, moonDir;
+uniform vec3 nightZen, nightHor, galaxyDir, nebA, nebB, nebC, moonTint;
 uniform float time, cover, brightness, storm, flash, snow;
+uniform float starMul, moonSize, moonBright, aurora;
 uniform vec2 cloudOff;
 uniform sampler2D noise;
 varying vec3 vDir;
@@ -62,8 +64,8 @@ void main() {
   float night = 1.0 - smoothstep(-0.2, 0.02, sh);
   float sd = max(dot(d, sunDir), 0.0), md = max(dot(d, moonDir), 0.0);
   float hz = pow(1.0 - up, 3.5);
-  vec3 zen = mix(vec3(0.0035, 0.0065, 0.02), vec3(0.09, 0.25, 0.68), day);
-  vec3 hor = mix(vec3(0.016, 0.026, 0.055), vec3(0.52, 0.69, 0.9), day);
+  vec3 zen = mix(nightZen, vec3(0.09, 0.25, 0.68), day);
+  vec3 hor = mix(nightHor, vec3(0.52, 0.69, 0.9), day);
   vec3 col = mix(zen, hor, hz);
   col += vec3(1.0, 0.4, 0.13) * dusk * pow(1.0 - up, 5.0) * (0.25 + 1.3 * pow(sd, 4.0));
   col += vec3(0.75, 0.3, 0.42) * dusk * 0.14 * pow(1.0 - up, 2.0);
@@ -79,27 +81,41 @@ void main() {
       vec3 off = vec3(h13(cell + 1.7), h13(cell + 3.1), h13(cell + 5.3)) - 0.5;
       float b = smoothstep(0.3, 0.0, length(f - off * 0.4)) * (0.45 + 5.0 * pow((r - 0.975) / 0.025, 4.0));
       b *= 0.7 + 0.3 * sin(time * (1.5 + r * 6.0) + r * 300.0);
-      col += mix(vec3(0.66, 0.78, 1.0), vec3(1.0, 0.84, 0.66), h13(cell + 9.9)) * b * starVis;
+      col += mix(vec3(0.66, 0.78, 1.0), vec3(1.0, 0.84, 0.66), h13(cell + 9.9)) * b * starVis * starMul;
     }
     vec3 p2 = d * 520.0, c2 = floor(p2); float r2 = h13(c2 + 0.37);
-    if (r2 > 0.955) col += vec3(0.8, 0.85, 1.0) * smoothstep(0.42, 0.0, length(fract(p2) - 0.5)) * 0.55 * starVis;
-    vec3 gN = normalize(vec3(0.35, 0.42, 0.84));
+    if (r2 > 0.955) col += vec3(0.8, 0.85, 1.0) * smoothstep(0.42, 0.0, length(fract(p2) - 0.5)) * 0.55 * starVis * starMul;
+    vec3 gN = normalize(galaxyDir);
     float mq = dot(d, gN) * 3.0, mw = exp(-mq * mq);
     vec2 guv = d.xz * 1.7 + d.y * 0.7;
     float g1 = fbm(guv), g2 = fbm(guv * 2.3 + 4.1), lane = smoothstep(0.42, 0.62, fbm(guv * 1.4 + 9.0));
     vec3 band = vec3(0.09, 0.09, 0.12) * smoothstep(0.3, 0.8, g1) * (1.0 - lane * 0.7);
-    vec3 neb = mix(vec3(0.32, 0.09, 0.4), vec3(0.06, 0.2, 0.42), smoothstep(0.35, 0.65, g2)) * smoothstep(0.5, 0.85, g2) * 0.55;
-    neb += vec3(0.42, 0.12, 0.2) * smoothstep(0.62, 0.9, fbm(guv * 3.1 + 1.3)) * 0.3;
-    col += (band * 2.2 + neb) * mw * starVis;
-    if (h13(floor(d * 900.0)) > 0.93) col += vec3(0.6, 0.65, 0.8) * mw * 0.5 * starVis * smoothstep(0.3, 0.7, g1);
+    vec3 neb = mix(nebA, nebB, smoothstep(0.35, 0.65, g2)) * smoothstep(0.5, 0.85, g2) * 0.55;
+    neb += nebC * smoothstep(0.62, 0.9, fbm(guv * 3.1 + 1.3)) * 0.3;
+    col += (band * 2.2 + neb) * mw * starVis * starMul;
+    if (h13(floor(d * 900.0)) > 0.93) col += vec3(0.6, 0.65, 0.8) * mw * 0.5 * starVis * starMul * smoothstep(0.3, 0.7, g1);
+  }
+
+  // Aurora curtains (one of the night styles).
+  if (aurora > 0.01) {
+    float ang = atan(d.z, d.x);
+    float rib = sin(ang * 5.0 + time * 0.08) * 0.5 + sin(ang * 11.0 - time * 0.13) * 0.25;
+    float y0 = 0.18 + 0.06 * sin(ang * 2.0 + time * 0.05) + 0.025 * sin(ang * 13.0 - time * 0.21);
+    float curtain = exp(-pow((d.y - y0 - rib * 0.07) / 0.11, 2.0));
+    float rays = 0.55 + 0.45 * sin(ang * 64.0 + rib * 8.0 + time * 0.6);
+    vec3 aur = mix(vec3(0.08, 0.95, 0.55), vec3(0.35, 0.25, 1.0), smoothstep(0.05, 0.5, d.y));
+    aur = mix(aur, vec3(0.1, 0.6, 0.9), smoothstep(0.4, 0.9, d.y));
+    col += aur * curtain * rays * aurora * night * smoothstep(-0.02, 0.08, d.y) * (1.0 - storm * 0.8);
+    float curtain2 = exp(-pow((d.y - y0 - 0.16 - rib * 0.1) / 0.08, 2.0));
+    col += vec3(0.35, 0.2, 0.85) * curtain2 * rays * 0.35 * aurora * night * smoothstep(-0.02, 0.08, d.y) * (1.0 - storm * 0.8);
   }
 
   // The sun and the moon.
   vec3 sunC = mix(vec3(1.0, 0.42, 0.16), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.35, sh));
   col += sunC * above * (smoothstep(0.99955, 0.9998, dot(d, sunDir)) * 30.0 + pow(sd, 400.0) * 1.5 + pow(sd, 14.0) * 0.22 * day);
-  const float MR = 0.1;
+  float MR = 0.1 * moonSize;
   float mcos = dot(d, moonDir);
-  if (mcos > 0.994) {
+  if (mcos > 0.99) {
     vec3 mu = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0))), mv = cross(mu, moonDir);
     vec2 q = vec2(dot(d, mu), dot(d, mv)) / MR; float r2 = dot(q, q);
     if (r2 < 1.0) {
@@ -110,7 +126,7 @@ void main() {
       float tex = 0.95 - 0.5 * seas - 0.2 * pits + 0.22 * rims + 0.18 * (fbm(q * 2.5) - 0.5);
       vec3 L = normalize(vec3(dot(sunDir, mu), dot(sunDir, mv), -dot(sunDir, moonDir) + 0.25));
       float shade = clamp(dot(n, L) * 1.2, 0.0, 1.0) + 0.035;
-      vec3 mc = vec3(0.93, 0.94, 0.98) * tex * shade * (0.78 + 0.22 * z) * (0.32 + 0.4 * night) * (1.0 - storm * 0.85);
+      vec3 mc = vec3(0.93, 0.94, 0.98) * moonTint * tex * shade * (0.78 + 0.22 * z) * (0.32 + 0.4 * night) * (1.0 - storm * 0.85) * moonBright;
       col = mix(col, mc, smoothstep(1.0, 0.94, r2) * above);
     }
   }
@@ -146,6 +162,51 @@ void main() {
   gl_FragColor = vec4(pow(outc, vec3(1.0 / 2.2)), 1.0);
 }`;
 
+// Selectable night styles. Each one changes the night palette, Milky Way
+// direction/nebula colours, star brightness, moon and (for Aurora) the curtains.
+const NIGHT_VARIANTS = [
+  {
+    name: 'Milky Way',
+    zen: [0.0035, 0.0065, 0.02], hor: [0.016, 0.026, 0.055],
+    galaxy: [0.35, 0.42, 0.84],
+    nebA: [0.32, 0.09, 0.4], nebB: [0.06, 0.2, 0.42], nebC: [0.42, 0.12, 0.2],
+    star: 1, moon: 1, moonBright: 1, moonTint: [1, 1, 1], aurora: 0,
+    amb: [0.24, 0.29, 0.48], haze: [0.02, 0.03, 0.06],
+  },
+  {
+    name: 'Aurora',
+    zen: [0.002, 0.012, 0.018], hor: [0.008, 0.035, 0.045],
+    galaxy: [0.25, 0.55, 0.65],
+    nebA: [0.05, 0.35, 0.3], nebB: [0.12, 0.1, 0.42], nebC: [0.05, 0.4, 0.25],
+    star: 0.9, moon: 0.55, moonBright: 0.7, moonTint: [0.9, 1, 0.95], aurora: 1,
+    amb: [0.16, 0.34, 0.32], haze: [0.02, 0.08, 0.07],
+  },
+  {
+    name: 'Moonrise',
+    zen: [0.012, 0.018, 0.04], hor: [0.07, 0.08, 0.12],
+    galaxy: [0.5, 0.35, 0.7],
+    nebA: [0.4, 0.2, 0.3], nebB: [0.15, 0.25, 0.45], nebC: [0.5, 0.3, 0.2],
+    star: 0.55, moon: 1.35, moonBright: 1.15, moonTint: [1, 0.85, 0.7], aurora: 0,
+    amb: [0.32, 0.29, 0.32], haze: [0.08, 0.07, 0.08],
+  },
+  {
+    name: 'Nebula',
+    zen: [0.006, 0.003, 0.022], hor: [0.03, 0.012, 0.05],
+    galaxy: [0.6, 0.3, 0.7],
+    nebA: [0.55, 0.08, 0.35], nebB: [0.08, 0.4, 0.5], nebC: [0.6, 0.2, 0.3],
+    star: 1.3, moon: 0.5, moonBright: 0.6, moonTint: [1, 0.9, 1], aurora: 0,
+    amb: [0.36, 0.22, 0.36], haze: [0.06, 0.025, 0.08],
+  },
+  {
+    name: 'Deep Space',
+    zen: [0.001, 0.001, 0.004], hor: [0.003, 0.004, 0.009],
+    galaxy: [0.6, 0.6, 0.9],
+    nebA: [0.1, 0.1, 0.2], nebB: [0.1, 0.15, 0.3], nebC: [0.2, 0.1, 0.15],
+    star: 1.8, moon: 0.35, moonBright: 0.5, moonTint: [0.8, 0.9, 1], aurora: 0,
+    amb: [0.12, 0.15, 0.26], haze: [0.005, 0.007, 0.015],
+  },
+];
+
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -162,6 +223,17 @@ export class Sky {
       flash: { value: 0 },
       snow: { value: 0 },
       cloudOff: { value: new THREE.Vector2() },
+      nightZen: { value: new THREE.Vector3() },
+      nightHor: { value: new THREE.Vector3() },
+      galaxyDir: { value: new THREE.Vector3(0.35, 0.42, 0.84).normalize() },
+      nebA: { value: new THREE.Color(0.32, 0.09, 0.4) },
+      nebB: { value: new THREE.Color(0.06, 0.2, 0.42) },
+      nebC: { value: new THREE.Color(0.42, 0.12, 0.2) },
+      moonTint: { value: new THREE.Color(1, 1, 1) },
+      starMul: { value: 1 },
+      moonSize: { value: 1 },
+      moonBright: { value: 1 },
+      aurora: { value: 0 },
     };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -176,6 +248,11 @@ export class Sky {
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
 
+    this.variants = NIGHT_VARIANTS;
+    this.variantIndex = 0;
+    this.variant = NIGHT_VARIANTS[0];
+    this.tint = new THREE.Color();
+    this.setNightVariant(0);
     this.time = 0;
     this.night = 0;
     this.day = 1;
@@ -198,6 +275,26 @@ export class Sky {
   load(onProgress = () => {}) {
     onProgress(1);
     return Promise.resolve();
+  }
+
+  setNightVariant(index) {
+    const i = Math.max(0, Math.min(NIGHT_VARIANTS.length - 1, Number(index) || 0));
+    const v = NIGHT_VARIANTS[i];
+    this.variantIndex = i;
+    this.variant = v;
+    const u = this.uniforms;
+    u.nightZen.value.set(v.zen[0], v.zen[1], v.zen[2]);
+    u.nightHor.value.set(v.hor[0], v.hor[1], v.hor[2]);
+    u.galaxyDir.value.set(v.galaxy[0], v.galaxy[1], v.galaxy[2]).normalize();
+    u.nebA.value.setRGB(v.nebA[0], v.nebA[1], v.nebA[2]);
+    u.nebB.value.setRGB(v.nebB[0], v.nebB[1], v.nebB[2]);
+    u.nebC.value.setRGB(v.nebC[0], v.nebC[1], v.nebC[2]);
+    u.moonTint.value.setRGB(v.moonTint[0], v.moonTint[1], v.moonTint[2]);
+    u.starMul.value = v.star;
+    u.moonSize.value = v.moon;
+    u.moonBright.value = v.moonBright;
+    u.aurora.value = v.aurora;
+    return v.name;
   }
 
   // The sun rises in the east, passes high in the south, sets in the west.
@@ -264,6 +361,14 @@ export class Sky {
     this.horizon.lerp(new THREE.Color(0.12, 0.13, 0.155).multiplyScalar(0.15 + 0.85 * day), gloom * 0.85);
     if (snow > 0) this.horizon.lerp(new THREE.Color(0.55, 0.57, 0.62).multiplyScalar(0.2 + 0.8 * day), snow * 0.8);
     if (flash > 0) this.ambient.add(new THREE.Color(0.8, 0.85, 1.0).multiplyScalar(flash * 1.2));
+
+    // Match the world light and haze to the selected night style.
+    if (this.variant && night > 0.01) {
+      this.tint.setRGB(this.variant.amb[0], this.variant.amb[1], this.variant.amb[2]);
+      this.ambient.lerp(this.tint, night * 0.5);
+      this.tint.setRGB(this.variant.haze[0], this.variant.haze[1], this.variant.haze[2]);
+      this.horizon.lerp(this.tint, night * 0.7);
+    }
 
     const env = this.env;
     env.sunDir.copy(sun);

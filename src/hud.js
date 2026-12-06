@@ -40,6 +40,7 @@ export class HUD {
       soundBtn: document.getElementById('soundBtn'),
       soundBtn2: document.getElementById('soundBtn2'),
       skySeg: document.getElementById('skySeg'),
+      nightSeg: document.getElementById('nightSeg'),
       weatherSeg: document.getElementById('weatherSeg'),
       flyBtn: document.getElementById('flyBtn'),
       coordsBtn: document.getElementById('coordsBtn'),
@@ -306,6 +307,12 @@ export class HUD {
       this.setSeg(this.el.weatherSeg, b.dataset.value);
       this.o.onWeather?.(b.dataset.value);
     });
+    this.el.nightSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-value]');
+      if (!b) return;
+      this.setSeg(this.el.nightSeg, b.dataset.value);
+      this.o.onNight?.(Number(b.dataset.value));
+    });
 
     this.el.flyBtn.addEventListener('click', () => {
       this.flyOn = !this.flyOn;
@@ -377,6 +384,7 @@ export class HUD {
   }
 
   setSkyMode(value) { this.setSeg(this.el.skySeg, value); }
+  setNightVariant(value) { this.setSeg(this.el.nightSeg, String(value)); }
   setWeatherMode(value) { this.setSeg(this.el.weatherSeg, value); }
 
   /* ───────── live status ───────── */

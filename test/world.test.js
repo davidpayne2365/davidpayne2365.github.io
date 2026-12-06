@@ -136,5 +136,17 @@ assert.ok(midnight.sunColor.b > midnight.sunColor.r, 'moonlight is cool');
 const sunset = sky.update(0.016, camera, { timeOfDay: 18, mode: 'auto' });
 assert.ok(sunset.sunColor.r > sunset.sunColor.b, 'warm sunset light');
 assert.ok(sunset.fogColor.r > sunset.fogColor.b, 'warm sunset haze');
+assert.equal(sky.variants.length, 5, 'five night variants');
+const names = new Set();
+for (let i = 0; i < sky.variants.length; i++) names.add(sky.setNightVariant(i));
+assert.equal(names.size, 5, 'variant names');
+sky.setNightVariant(1); // Aurora
+sky.update(0.016, camera, { timeOfDay: 0.5, mode: 'auto' });
+assert.ok(sky.uniforms.aurora.value > 0.5, 'aurora variant');
+assert.equal(sky.uniforms.starMul.value, 0.9, 'aurora star density');
+sky.setNightVariant(2); // Moonrise
+sky.update(0.016, camera, { timeOfDay: 0.5, mode: 'auto' });
+assert.ok(sky.uniforms.moonSize.value > 1.2, 'larger moon');
+sky.setNightVariant(0);
 
 console.log('\nAll tests passed.');
