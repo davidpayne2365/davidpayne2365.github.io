@@ -193,7 +193,7 @@ export class HUD {
 
   /* ───────── block palette ───────── */
   buildBlockPanel() {
-    const order = ['Ground', 'Stone', 'Wood', 'Brick', 'Roof', 'Metal', 'Decor', 'Crystal'];
+    const order = ['Ground', 'Stone', 'Wood', 'Brick', 'Roof', 'Metal', 'Objects', 'Decor', 'Crystal'];
     const cats = [...new Set(PALETTE.map((b) => b.category))];
     cats.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
     this.bpCategories = cats;

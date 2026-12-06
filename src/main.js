@@ -664,9 +664,12 @@ function placeBlock() {
   const blockId = hud.loadout[hud.selected];
   if (!blockId) { hud.toast('Empty hotbar slot'); return; }
   const block = BLOCKS[blockId];
-  if (blockIntersectsPlayer(x, y, z)) return;
+  const placeId = block.variants
+    ? block.variants[Math.round(player.yaw / (Math.PI / 2)) & 3]
+    : block.id;
+  if (BLOCKS[placeId].solid !== false && blockIntersectsPlayer(x, y, z)) return;
 
-  if (!world.setBlock(x, y, z, block.id)) return;
+  if (!world.setBlock(x, y, z, placeId)) return;
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);
   audio.place();

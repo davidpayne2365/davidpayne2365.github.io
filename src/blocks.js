@@ -61,6 +61,20 @@ export const TEX = {
 
 const BLUE_METAL_LAYER = TEX_SOURCES.indexOf('blue_metal_plate');
 const CRYSTAL_LAYER = TEX_SOURCES.indexOf('blue_floor_tiles_01');
+const DARK_WOOD_LAYER = TEX_SOURCES.indexOf('dark_planks');
+const OAK_LAYER = TEX_SOURCES.indexOf('oak_wood_planks');
+const WEATHERED_LAYER = TEX_SOURCES.indexOf('weathered_planks');
+const WHITE_PLASTER_LAYER = TEX_SOURCES.indexOf('white_plaster_02');
+const STONE_BRICK_LAYER = TEX_SOURCES.indexOf('stone_wall_05');
+const MOSSY_STONE_LAYER = TEX_SOURCES.indexOf('mossy_stone_wall');
+const MARBLE_LAYER = TEX_SOURCES.indexOf('marble_tiles');
+const METAL_LAYER = TEX_SOURCES.indexOf('metal_plate');
+const RUSTY_LAYER = TEX_SOURCES.indexOf('rusty_metal_02');
+const TERRACOTTA_LAYER = TEX_SOURCES.indexOf('terracotta_floor_tiles');
+const CHECKERED_LAYER = TEX_SOURCES.indexOf('checkered_pavement_tiles');
+const WHITE_BRICK_LAYER = TEX_SOURCES.indexOf('white_bricks');
+const YELLOW_LAYER = TEX_SOURCES.indexOf('yellow_brick');
+const LEAVES_LAYER = TEX_SOURCES.indexOf('forest_leaves_03');
 
 // id matches the index in this array (0 = air), so world data can be a Uint8Array.
 export const BLOCKS = [
@@ -116,10 +130,49 @@ export const BLOCKS = [
   { id: 48, key: 'yellow_plaster', name: 'Yellow Plaster', icon: 'yellow_plaster', hardness: BREAK_TIME, layers: [46, 46, 46], color: '#888888', solid: true, palette: true, category: 'Decor' },
   { id: 49, key: 'blue_plaster_wall', name: 'Blue Plaster', icon: 'blue_plaster_wall', hardness: BREAK_TIME, layers: [47, 47, 47], color: '#888888', solid: true, palette: true, category: 'Decor' },
   { id: 50, key: 'grey_plaster', name: 'Grey Plaster', icon: 'grey_plaster', hardness: BREAK_TIME, layers: [48, 48, 48], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 51, key: 'coral_ground_02', name: 'Coral Ground', icon: 'coral_ground_02', hardness: BREAK_TIME, layers: [49, 49, 49], color: '#888888', solid: true, palette: true, category: 'Decor' },
   { id: 52, key: 'crystal', name: 'Blue Crystal', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#3fbfff', solid: true, palette: true, category: 'Crystal', glow: 1.1 },
   { id: 53, key: 'lamp', name: 'Glow Lamp', icon: 'blue_metal_plate', hardness: BREAK_TIME, layers: [BLUE_METAL_LAYER, BLUE_METAL_LAYER, BLUE_METAL_LAYER], color: '#8fe8ff', solid: true, palette: true, category: 'Crystal', glow: 2.2 },
-  { id: 51, key: 'coral_ground_02', name: 'Coral Ground', icon: 'coral_ground_02', hardness: BREAK_TIME, layers: [49, 49, 49], color: '#888888', solid: true, palette: true, category: 'Decor' },
+
+  // Objects: hand-built shapes rather than full cubes.
+  { id: 54, key: 'door', name: 'Oak Door', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'door' },
+  { id: 55, key: 'door_open', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: true, category: 'Objects', shape: 'doorOpen' },
+  { id: 56, key: 'fence', name: 'Oak Fence', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: true, palette: true, category: 'Objects', shape: 'fence' },
+  { id: 57, key: 'window', name: 'White Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: true, category: 'Objects', shape: 'window' },
+  { id: 58, key: 'arch', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: true, category: 'Objects', shape: 'arch' },
+  { id: 59, key: 'bench', name: 'Oak Bench', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'bench' },
+  { id: 60, key: 'table', name: 'Oak Table', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#745130', solid: true, palette: true, category: 'Objects', shape: 'table' },
+  { id: 61, key: 'planter', name: 'Flower Planter', icon: 'terracotta_floor_tiles', hardness: BREAK_TIME, layers: [TERRACOTTA_LAYER, TERRACOTTA_LAYER, TERRACOTTA_LAYER], accentLayer: LEAVES_LAYER, trimLayer: DARK_WOOD_LAYER, flowerLayer: YELLOW_LAYER, color: '#a96f4b', solid: true, palette: true, category: 'Objects', shape: 'planter' },
+  { id: 62, key: 'lantern', name: 'Iron Lantern', icon: 'metal_plate', hardness: BREAK_TIME, layers: [METAL_LAYER, METAL_LAYER, METAL_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, glowLayer: CRYSTAL_LAYER, glow: 2.4, color: '#9fc8d2', solid: true, palette: true, category: 'Objects', shape: 'lantern' },
+  { id: 63, key: 'crate', name: 'Wooden Crate', icon: 'weathered_planks', hardness: BREAK_TIME, layers: [WEATHERED_LAYER, WEATHERED_LAYER, WEATHERED_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: RUSTY_LAYER, color: '#8c6d45', solid: true, palette: true, category: 'Objects', shape: 'crate' },
+  { id: 64, key: 'barrel', name: 'Oak Barrel', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'barrel' },
+  { id: 65, key: 'fountain', name: 'Stone Fountain', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: WHITE_PLASTER_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'fountain' },
+  { id: 66, key: 'column', name: 'Marble Column', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: MARBLE_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#e1ddd0', solid: true, palette: true, category: 'Objects', shape: 'column' },
+  { id: 67, key: 'ladder', name: 'Wooden Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'ladder' },
+  { id: 68, key: 'rug', name: 'Patterned Rug', icon: 'checkered_pavement_tiles', hardness: BREAK_TIME, layers: [CHECKERED_LAYER, CHECKERED_LAYER, CHECKERED_LAYER], accentLayer: TERRACOTTA_LAYER, trimLayer: WHITE_BRICK_LAYER, color: '#b06a54', solid: false, palette: true, category: 'Objects', shape: 'rug' },
+  { id: 69, key: 'campfire', name: 'Campfire', icon: 'rock_01', hardness: BREAK_TIME, layers: [TEX.STONE, TEX.STONE, TEX.STONE], accentLayer: DARK_WOOD_LAYER, trimLayer: TEX.GRAVEL, glowLayer: CRYSTAL_LAYER, glow: 2.6, color: '#d79248', solid: false, palette: true, category: 'Objects', shape: 'campfire' },
 ];
+
+// Furniture and doors can face four ways. Rotated variants share the same
+// palette entry but carry a rot value used by the shape mesher and by
+// placement (which picks the variant nearest the player's facing).
+for (const baseId of [54, 55, 59, 60, 62, 67]) {
+  const base = BLOCKS[baseId];
+  base.variants = [baseId];
+  for (let rot = 1; rot < 4; rot++) {
+    const variant = {
+      ...base,
+      id: BLOCKS.length,
+      rot,
+      palette: false,
+      hotbar: false,
+      baseId,
+      variants: undefined,
+    };
+    BLOCKS.push(variant);
+    base.variants.push(variant.id);
+  }
+}
 
 export const LEAVES = 11;
 export const WATER = 12;

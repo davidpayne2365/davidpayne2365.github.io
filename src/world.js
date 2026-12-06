@@ -3,6 +3,7 @@
 // DDA raycasting for placing and mining.
 import * as THREE from '../public/vendor/three.module.js';
 import { BLOCKS, faceLayer, BEDROCK, WATER } from './blocks.js';
+import { emitShape } from './shapes.js';
 
 export const CHUNK = 16;
 export const HEIGHT = 64;
@@ -169,7 +170,12 @@ export class World {
     const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], indices = [];
     let vcount = 0;
 
-    const solid = (x, y, z) => { const nid = this.getBlock(x, y, z); return nid !== 0 && nid !== WATER; };
+    // Only full cubes hide neighbouring cube faces. Decorative shapes must
+    // leave the surrounding block faces visible.
+    const occludes = (x, y, z) => {
+      const nid = this.getBlock(x, y, z);
+      return nid !== 0 && nid !== WATER && !BLOCKS[nid].shape;
+    };
 
     for (let y = 0; y < HEIGHT; y++) {
       const yOff = y * CS2;
@@ -178,12 +184,46 @@ export class World {
           const id = data[x + z * CHUNK + yOff];
           if (!id || id === WATER) continue;
           const block = BLOCKS[id];
-          const glow = block.glow || 0;
           const wx = ox + x, wz = oz + z;
+          if (block.shape) {
+            const rot = block.rot || 0;
+            const rotPoint = (px, pz) => rot === 1 ? [pz, 1 - px]
+              : rot === 2 ? [1 - px, 1 - pz]
+              : rot === 3 ? [1 - pz, px]
+              : [px, pz];
+            const rotNormal = (nx, nz) => rot === 1 ? [nz, -nx]
+              : rot === 2 ? [-nx, -nz]
+              : rot === 3 ? [-nz, nx]
+              : [nx, nz];
+            const emitBox = (x0, y0, z0, x1, y1, z1, layer, glowV = 0) => {
+              const l = Number.isInteger(layer) ? layer : block.layers[1];
+              for (let f = 0; f < 6; f++) {
+                const face = FACES[f];
+                const [rnx, rnz] = rotNormal(face.n[0], face.n[2]);
+                for (let k = 0; k < 4; k++) {
+                  const vert = face.verts[k];
+                  const lx = x0 + (x1 - x0) * vert[0];
+                  const lz = z0 + (z1 - z0) * vert[2];
+                  const [rx, rz] = rotPoint(lx, lz);
+                  positions.push(wx + rx, y + y0 + (y1 - y0) * vert[1], wz + rz);
+                  normals.push(rnx, face.n[1], rnz);
+                  uvs.push(face.uv[k][0], face.uv[k][1]);
+                  layers.push(l);
+                  aos.push(AO_LEVELS[3]);
+                  glows.push(glowV);
+                }
+                indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
+                vcount += 4;
+              }
+            };
+            emitShape(block, emitBox);
+            continue;
+          }
+          const glow = block.glow || 0;
           for (let f = 0; f < 6; f++) {
             const face = FACES[f];
             const n = face.n;
-            if (solid(wx + n[0], y + n[1], wz + n[2])) continue;
+            if (occludes(wx + n[0], y + n[1], wz + n[2])) continue;
 
             const bx = wx + n[0], by = y + n[1], bz = wz + n[2];
             const layer = faceLayer(block, f);
@@ -196,9 +236,9 @@ export class World {
               const dv = vert[vAxis] * 2 - 1;
               const sx = uAxis === 0 ? du : 0, sy = uAxis === 1 ? du : 0, sz = uAxis === 2 ? du : 0;
               const tx = vAxis === 0 ? dv : 0, ty = vAxis === 1 ? dv : 0, tz = vAxis === 2 ? dv : 0;
-              const s1 = solid(bx + sx, by + sy, bz + sz);
-              const s2 = solid(bx + tx, by + ty, bz + tz);
-              const corner = solid(bx + sx + tx, by + sy + ty, bz + sz + tz);
+              const s1 = occludes(bx + sx, by + sy, bz + sz);
+              const s2 = occludes(bx + tx, by + ty, bz + tz);
+              const corner = occludes(bx + sx + tx, by + sy + ty, bz + sz + tz);
               ao[k] = (s1 && s2) ? 0 : 3 - ((s1 ? 1 : 0) + (s2 ? 1 : 0) + (corner ? 1 : 0));
             }
 

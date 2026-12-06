@@ -197,6 +197,36 @@ assert.ok(breakTimes.every((h) => h === 0.6), 'all blocks take 0.6s');
 assert.equal(BLOCKS[10].hardness, Infinity, 'bedrock unbreakable');
 assert.equal(BLOCKS[12].hardness, Infinity, 'water unbreakable');
 
+console.log('· shaped objects');
+for (const b of BLOCKS) assert.equal(BLOCKS[b.id], b, 'block id matches array index');
+const shaped = BLOCKS.filter((b) => b.shape && b.palette);
+assert.equal(shaped.length, 16, 'sixteen non-cube objects');
+assert.equal(BLOCKS[54].variants.length, 4, 'door has four facing variants');
+const shapeWorld = new World(scene, material, 0);
+let shapeIndex = 0;
+for (const b of shaped) {
+  shapeWorld.setBlock(2 + (shapeIndex % 10), 20 + Math.floor(shapeIndex / 10) * 2, 2, b.id);
+  shapeIndex++;
+}
+const shapeGeo = shapeWorld.geometryFor(shapeWorld.chunks.get('0,0'));
+assert.ok(shapeGeo && shapeGeo.index.count > 0, 'shaped geometry builds');
+const shapeLayers = shapeGeo.getAttribute('layer');
+for (let i = 0; i < shapeLayers.count; i++) {
+  assert.ok(shapeLayers.getX(i) >= 0 && shapeLayers.getX(i) < TEX_SOURCES.length, 'shape texture layer in range');
+}
+for (const b of shaped) {
+  for (const key of ['accentLayer', 'trimLayer', 'glowLayer', 'flowerLayer']) {
+    if (b[key] != null) assert.ok(b[key] >= 0 && b[key] < TEX_SOURCES.length, `valid ${key}`);
+  }
+}
+const rotated = new World(scene, material, 0);
+rotated.setBlock(4, 20, 4, BLOCKS[54].variants[1]);
+const rotatedGeo = rotated.geometryFor(rotated.chunks.get('0,0'));
+assert.ok(rotatedGeo && rotatedGeo.index.count > 0, 'rotated door geometry builds');
+assert.equal(shapeWorld.isSolid(2, 20, 2), true, 'closed door is solid');
+assert.equal(shapeWorld.isSolid(3, 20, 2), false, 'open door is walk-through');
+assert.equal(shapeWorld.isSolid(4, 20, 2), true, 'fence is solid');
+
 console.log('· valley world');
 assert.equal(HOTBAR.length, 10, 'ten hotbar slots');
 assert.ok(PALETTE.length >= 40, 'palette has all the nice textures');
