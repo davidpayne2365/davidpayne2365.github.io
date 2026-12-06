@@ -19,6 +19,8 @@ export class HUD {
     this.autoStepOn = true;
     this.fogDistance = 120;
     this.ghostOn = true;
+    this.rayTraceOn = true;
+    this.grassOn = true;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -62,6 +64,9 @@ export class HUD {
       flyBtn: document.getElementById('flyBtn'),
       autoStepBtn: document.getElementById('autoStepBtn'),
       ghostBtn: document.getElementById('ghostBtn'),
+      rayTraceBtn: document.getElementById('rayTraceBtn'),
+      grassBtn: document.getElementById('grassBtn'),
+      fps: document.getElementById('fps'),
       fogRange: document.getElementById('fogRange'),
       fogValue: document.getElementById('fogValue'),
       coordsBtn: document.getElementById('coordsBtn'),
@@ -613,6 +618,16 @@ export class HUD {
       this.el.ghostBtn.setAttribute('aria-pressed', String(this.ghostOn));
       this.o.onGhostPreview?.(this.ghostOn);
     });
+    this.el.rayTraceBtn.addEventListener('click', () => {
+      this.rayTraceOn = !this.rayTraceOn;
+      this.el.rayTraceBtn.setAttribute('aria-pressed', String(this.rayTraceOn));
+      this.o.onRayTrace?.(this.rayTraceOn);
+    });
+    this.el.grassBtn.addEventListener('click', () => {
+      this.grassOn = !this.grassOn;
+      this.el.grassBtn.setAttribute('aria-pressed', String(this.grassOn));
+      this.o.onGrass?.(this.grassOn);
+    });
     this.el.fogRange.addEventListener('input', () => {
       const v = Number(this.el.fogRange.value);
       this.fogDistance = v;
@@ -695,6 +710,22 @@ export class HUD {
   setGhostPreview(on) {
     this.ghostOn = on;
     this.el.ghostBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  setRayTrace(on) {
+    this.rayTraceOn = on;
+    this.el.rayTraceBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  setGrass(on) {
+    this.grassOn = on;
+    this.el.grassBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  setFps(v) {
+    if (!this.el.fps) return;
+    this.el.fps.textContent = v + ' FPS';
+    this.el.fps.classList.toggle('low', v < 35);
   }
 
   setFogDistance(v) {

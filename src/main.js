@@ -14,6 +14,7 @@ import { createWaterMaterial } from './water.js';
 import { GrassField } from './grass.js';
 
 const DAY_LENGTH = 600;
+let fpsFrames = 0, fpsClock = 0;
 const TORCH_ID = BLOCKS.find((b) => b.key === 'torch')?.id ?? -1;
 let heldTorch = null, heldTorchFlame = null, heldTorchGlow = null;
 const heldLightPos = new THREE.Vector3();
@@ -41,6 +42,10 @@ const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
+let rayTraceSetting = true;
+try { rayTraceSetting = localStorage.getItem('skyforge.raytrace') !== 'off'; } catch { /* ignore */ }
+let grassSetting = true;
+try { grassSetting = localStorage.getItem('skyforge.grass') !== 'off'; } catch { /* ignore */ }
 let ghostPreviewSetting = true;
 try { ghostPreviewSetting = localStorage.getItem('skyforge.ghostpreview') !== 'off'; } catch { /* ignore */ }
 let fogDistanceSetting = 120;
@@ -178,6 +183,21 @@ hud = new HUD({
     dirtySave = true;
     hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
   },
+  onRayTrace: (on) => {
+    rayTraceSetting = on;
+    try { localStorage.setItem('skyforge.raytrace', on ? 'on' : 'off'); } catch { /* ignore */ }
+    worldMat.uniforms.uRayTracing.value = on && worldDef.id === 'valley' ? 1 : 0;
+    hud.toast(on ? (worldDef.id === 'valley' ? 'Ray-traced sun on' : 'Ray tracing is Valley-only') : 'Ray-traced sun off', 1300);
+  },
+  onGrass: (on) => {
+    grassSetting = on;
+    try { localStorage.setItem('skyforge.grass', on ? 'on' : 'off'); } catch { /* ignore */ }
+    if (grass) {
+      grass.mesh.visible = on;
+      if (on) grass.update(player.pos, 0, true);
+    }
+    hud.toast(on ? 'Prairie grass on' : 'Prairie grass off', 1200);
+  },
   onGhostPreview: (on) => {
     ghostPreviewSetting = on;
     try { localStorage.setItem('skyforge.ghostpreview', on ? 'on' : 'off'); } catch { /* ignore */ }
@@ -263,11 +283,14 @@ async function boot() {
     hud.setAutoStep(autoStepSetting);
     hud.setFogDistance(fogDistanceSetting);
     hud.setGhostPreview(ghostPreviewSetting);
-    if (RT_ENABLED && worldDef.id === 'valley') worldMat.uniforms.uRayTracing.value = 1;
+    worldMat.uniforms.uRayTracing.value = rayTraceSetting && worldDef.id === 'valley' ? 1 : 0;
+    hud.setRayTrace(rayTraceSetting);
+    hud.setGrass(grassSetting);
     hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     grass = new GrassField(scene, world);
-    grass.update(player.pos, 0, true);
+    grass.mesh.visible = grassSetting;
+    if (grassSetting) grass.update(player.pos, 0, true);
     readSave();
     hud.setInventory(inv);
     hud.setSelected(hud.selected);
@@ -881,7 +904,7 @@ function loop(now) {
 
   world.update(player.pos, 3);
   updateOccupancy(dt);
-  if (grass) { grass.tick(dt); grass.update(player.pos, dt); }
+  if (grass && grassSetting) { grass.tick(dt); grass.update(player.pos, dt); }
   placeCooldown = Math.max(0, placeCooldown - dt);
   placeRepeatCooldown = Math.max(0, placeRepeatCooldown - dt);
   if (entered && !inputLocked && placeRepeatCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
@@ -900,6 +923,13 @@ function loop(now) {
   if (dirtySave && saveClock > 4) saveNow();
 
   renderer.render(scene, camera);
+  fpsFrames++;
+  fpsClock += dt;
+  if (fpsClock >= 0.5) {
+    hud.setFps(Math.round(fpsFrames / fpsClock));
+    fpsFrames = 0;
+    fpsClock = 0;
+  }
 }
 
 function statusData(w = lastWeather, env = lastEnv) {

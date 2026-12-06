@@ -264,7 +264,28 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 #weatherLabel { color: var(--muted); font-size: 12px; }
 
-.top-actions { display: flex; gap: 8px; }
+.top-actions { display: flex; gap: 8px; position: relative; }
+.fps {
+  position: absolute;
+  top: 49px;
+  right: 0;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--accent);
+  font: 650 10px/1 'Outfit', ui-monospace, monospace;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5);
+  white-space: nowrap;
+}
+.fps.low { color: #ffb38f; border-color: rgba(255,143,100,.35); }
 .iconbtn {
   width: 42px; height: 42px;
   display: grid;

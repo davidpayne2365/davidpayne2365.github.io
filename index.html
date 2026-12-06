@@ -51,6 +51,7 @@
       <span id="weatherLabel">Clear</span>
     </div>
     <div class="top-actions">
+      <div id="fps" class="fps" aria-label="Frames per second">-- FPS</div>
       <button id="blocksBtn" class="iconbtn" type="button" aria-label="Block texture palette">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       </button>
@@ -183,6 +184,14 @@
         <button id="ghostBtn" class="opt" type="button" aria-pressed="true">
           <svg viewBox="0 0 24 24"><path d="M4 19V9a8 8 0 0 1 16 0v10l-3-2-3 2-3-2-3 2-2-2-2 2z"/><path d="M9 10h.01M15 10h.01M9 14h6"/></svg>
           <span>Ghost preview</span><i class="switch"></i>
+        </button>
+        <button id="rayTraceBtn" class="opt" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M16.9 16.9l2.1 2.1M19.1 4.9l-2.1 2.1M7.1 16.9l-2.1 2.1"/></svg>
+          <span>RT sun</span><i class="switch"></i>
+        </button>
+        <button id="grassBtn" class="opt" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M5 21c0-7 3-11 6-14M9 21c0-5 2-8 5-10M14 21c0-4 1-6 4-8M4 21h16"/></svg>
+          <span>Prairie grass</span><i class="switch"></i>
         </button>
         <button id="coordsBtn" class="opt" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
