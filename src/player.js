@@ -22,6 +22,7 @@ export class Player {
     this.bob = 0;
     this.fov = 74;
     this._prevJump = false;
+    this.stepLag = 0;
     this.spawn = SPAWN.clone();
   }
 
@@ -47,10 +48,24 @@ export class Player {
     const inc = delta / steps;
     for (let i = 0; i < steps; i++) {
       this.pos[axis] += inc;
-      if (this.collides(this.pos.x, this.pos.y, this.pos.z)) {
+      if (!this.collides(this.pos.x, this.pos.y, this.pos.z)) continue;
+
+      this.pos[axis] -= inc;
+
+      // Auto-step: if the obstacle is exactly one block high and there is
+      // headroom, lift the player onto it and keep walking.
+      if (!this.flying && this.onGround && axis !== 'y') {
+        const oldY = this.pos.y;
+        this.pos.y += 1.0;
+        this.pos[axis] += inc;
+        if (!this.collides(this.pos.x, this.pos.y, this.pos.z)) {
+          this.stepLag = 1.0; // ease the camera up instead of snapping it
+          return false;
+        }
         this.pos[axis] -= inc;
-        return true;
+        this.pos.y = oldY;
       }
+      return true;
     }
     return false;
   }
@@ -63,6 +78,7 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.onGround = false;
     this.bob = 0;
+    this.stepLag = 0;
   }
 
   look(dx, dy, sensitivity) {
@@ -148,12 +164,14 @@ export class Player {
     if (this.onGround && horiz > 0.4) this.bobPhase += dt * horiz * 1.9;
     const targetBob = this.onGround && horiz > 0.4 ? Math.sin(this.bobPhase * Math.PI) * 0.032 * Math.min(1, horiz / 4.4) : 0;
     this.bob += (targetBob - this.bob) * (1 - Math.exp(-14 * dt));
+    this.stepLag *= Math.exp(-14 * dt);
+    if (this.stepLag < 0.002) this.stepLag = 0;
     const targetFov = 74 + (sprint && horiz > 2 ? 5 : 0) + (flying ? 4 : 0);
     this.fov += (targetFov - this.fov) * (1 - Math.exp(-7 * dt));
   }
 
   applyCamera(camera) {
-    camera.position.set(this.pos.x, this.eyeY + this.bob, this.pos.z);
+    camera.position.set(this.pos.x, this.eyeY + this.bob - this.stepLag, this.pos.z);
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;

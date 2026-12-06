@@ -141,6 +141,19 @@ for (let i = 0; i < 360; i++) {
 }
 assert.ok(hops >= 2, 'holding jump keeps hopping');
 
+console.log('· auto step-up');
+const stepWorld = new World(scene, material, 0);
+const stepSpawn = new THREE.Vector3(0.5, 9.001, 0.5);
+stepWorld.refreshAround(stepSpawn, true);
+for (let z = -12; z <= -1; z++) for (let x = -1; x <= 1; x++) stepWorld.setBlock(x, 9, z, 4);
+const stepper = new Player(stepWorld);
+stepper.pos.set(0.5, 9.001, 0.5);
+stepper.yaw = 0;
+const stepInput = { forward: 1, strafe: 0, jump: false, sprint: false, sneak: false };
+for (let i = 0; i < 90; i++) stepper.update(1 / 60, stepInput);
+assert.ok(stepper.pos.y > 9.8, 'steps onto a one-block ledge');
+assert.ok(stepper.pos.z < -0.1, 'keeps walking on top');
+
 console.log('· living sky');
 const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 1000);
 camera.position.set(0, 10, 0);
