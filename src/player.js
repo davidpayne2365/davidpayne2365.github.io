@@ -72,6 +72,14 @@ export class Player {
     this.pitch = Math.max(-lim, Math.min(lim, this.pitch));
   }
 
+  // Right-stick look: x/y are -1..1, rate is radians per second.
+  lookStick(x, y, dt) {
+    this.yaw -= x * 2.6 * dt;
+    this.pitch -= y * 2.1 * dt;
+    const lim = Math.PI * 0.495;
+    this.pitch = Math.max(-lim, Math.min(lim, this.pitch));
+  }
+
   update(dt, input) {
     const flying = this.flying;
     const sneak = !!input.sneak;

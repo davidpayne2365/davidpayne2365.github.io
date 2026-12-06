@@ -115,9 +115,14 @@ assert.ok(player.pos.y > SURFACE + 1.01, 'jumps');
 for (let i = 0; i < 120; i++) player.update(1 / 60, zero);
 assert.ok(Math.abs(player.pos.y - (SURFACE + 1.001)) < 0.08, 'lands');
 
-const startX = player.pos.x;
+const yaw0 = player.yaw, pitch0 = player.pitch;
+player.lookStick(1, -1, 0.1);
+assert.ok(player.yaw < yaw0, 'right stick turns');
+assert.ok(player.pitch > pitch0, 'right stick looks up');
+
+const startX = player.pos.x, startZ = player.pos.z;
 for (let i = 0; i < 60; i++) player.update(1 / 60, { ...zero, forward: 1 });
-assert.ok(Math.abs(player.pos.x - startX) > 1, 'walks');
+assert.ok(Math.hypot(player.pos.x - startX, player.pos.z - startZ) > 1, 'walks');
 
 player.flying = true;
 player.vel.y = 0;

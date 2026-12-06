@@ -46,6 +46,9 @@ let lookPointer = null;
 let mouseFallback = null;
 let lastJumpTap = 0;
 let wakeLock = null;
+let padIndex = null, padPrev = [], padMining = false, prevLt = 0, padAnnounced = false;
+let lastWheel = 0, menuFocus = -1;
+const padInput = { forward: 0, strafe: 0, jump: false, sprint: false, sneak: false };
 
 const keys = new Set();
 const dir = new THREE.Vector3();
@@ -74,9 +77,13 @@ hud = new HUD({
     inputLocked = open;
     if (open) {
       miningHeld = false;
+      padMining = false;
       mineProgress = 0;
+      menuFocus = -1;
       try { document.exitPointerLock?.(); } catch { /* ignore */ }
       hud.setStatus({ ...statusData(), force: true });
+    } else {
+      clearMenuFocus();
     }
   },
   onNight: (variant) => {
@@ -401,6 +408,7 @@ function loop(now) {
 
   if (skyMode === 'auto') timeOfDay = (timeOfDay + (dt * 24) / DAY_LENGTH) % 24;
 
+  pollGamepad(dt);
   if (entered && !inputLocked) player.update(dt, readInput());
   player.applyCamera(camera);
 
@@ -493,7 +501,8 @@ function updateTarget(dt) {
   highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
 
   const block = BLOCKS[id];
-  if (miningHeld) {
+  const mining = miningHeld || padMining;
+  if (mining) {
     if (block.breakable === false) {
       mineProgress = 0;
       if (performance.now() > bedrockToastAt) {
@@ -515,7 +524,7 @@ function updateTarget(dt) {
     mineKey = '';
   }
 
-  hud.setMineProgress(miningHeld ? mineProgress : 0);
+  hud.setMineProgress(mining ? mineProgress : 0);
   const glow = Math.min(1, mineProgress);
   highlight.material.color.setRGB(1, 1 - 0.55 * glow, 1 - 0.85 * glow);
 }
@@ -529,6 +538,7 @@ function breakBlock(t, id) {
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(t.x + 0.5, t.y + 0.5, t.z + 0.5, color, 14, 1);
   audio.dig((color[0] + color[1] + color[2]) / 3);
+  rumble(0.45, 70);
   dirtySave = true;
 }
 
@@ -557,6 +567,7 @@ function placeBlock() {
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);
   audio.place();
+  rumble(0.22, 45);
   placeCooldown = 0.16;
   dirtySave = true;
 }
@@ -577,15 +588,152 @@ function readInput() {
   const k = keys;
   const fk = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
   const sk = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-  const forward = Math.max(-1, Math.min(1, fk + hud.input.forward));
-  const strafe = Math.max(-1, Math.min(1, sk + hud.input.strafe));
+  const forward = Math.max(-1, Math.min(1, fk + hud.input.forward + padInput.forward));
+  const strafe = Math.max(-1, Math.min(1, sk + hud.input.strafe + padInput.strafe));
   return {
     forward,
     strafe,
-    jump: k.has('Space') || hud.input.jump,
-    sprint: k.has('ShiftLeft') || k.has('ShiftRight') || hud.input.sprint,
-    sneak: k.has('KeyC') || k.has('ControlLeft') || hud.input.sneak,
+    jump: k.has('Space') || hud.input.jump || padInput.jump,
+    sprint: k.has('ShiftLeft') || k.has('ShiftRight') || hud.input.sprint || padInput.sprint,
+    sneak: k.has('KeyC') || k.has('ControlLeft') || hud.input.sneak || padInput.sneak,
   };
+}
+
+function dead(v, zone = 0.16) {
+  const a = Math.abs(v);
+  if (a < zone) return 0;
+  return Math.sign(v) * (a - zone) / (1 - zone);
+}
+
+function activePad() {
+  if (!navigator.getGamepads) return null;
+  let pads;
+  try { pads = navigator.getGamepads(); } catch { return null; }
+  if (padIndex !== null && pads[padIndex]) return pads[padIndex];
+  for (const p of pads) {
+    if (p) { padIndex = p.index; return p; }
+  }
+  return null;
+}
+
+function rumble(strength = 0.4, ms = 60) {
+  const gp = activePad();
+  const act = gp && gp.vibrationActuator;
+  if (!act || !act.playEffect) return;
+  try {
+    const p = act.playEffect('dual-rumble', {
+      startDelay: 0, duration: ms,
+      strongMagnitude: Math.min(1, strength),
+      weakMagnitude: Math.min(1, strength * 0.6),
+    });
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* rumble unsupported */ }
+}
+
+function cycleHotbar(dir) {
+  if (!entered || inputLocked) return;
+  const n = HOTBAR.length;
+  selectSlot((hud.selected + dir + n) % n);
+}
+
+function menuButtons() {
+  return [...document.querySelectorAll('#menu button')].filter((b) => b.offsetParent !== null && !b.disabled);
+}
+
+function moveMenuFocus(dir) {
+  const list = menuButtons();
+  if (!list.length) return;
+  menuFocus = menuFocus < 0
+    ? (dir > 0 ? 0 : list.length - 1)
+    : (menuFocus + dir + list.length) % list.length;
+  list.forEach((b, i) => b.classList.toggle('pad-focus', i === menuFocus));
+  list[menuFocus].focus({ preventScroll: true });
+  list[menuFocus].scrollIntoView({ block: 'nearest' });
+}
+
+function clickMenuFocus() {
+  if (menuFocus < 0) { moveMenuFocus(1); return; }
+  const list = menuButtons();
+  const b = list[menuFocus];
+  if (b) b.click();
+}
+
+function clearMenuFocus() {
+  document.querySelectorAll('#menu .pad-focus').forEach((b) => b.classList.remove('pad-focus'));
+  menuFocus = -1;
+}
+
+function pollGamepad(dt) {
+  const gp = activePad();
+  if (!gp) {
+    padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
+    padInput.sprint = false; padInput.sneak = false;
+    padMining = false; prevLt = 0; padPrev = [];
+    return;
+  }
+  const buttons = gp.buttons.map((b) => !!b.pressed || (b.value || 0) > 0.5);
+  const edge = (i) => !!buttons[i] && !padPrev[i];
+  const lx = dead(gp.axes[0] || 0);
+  const ly = dead(gp.axes[1] || 0);
+  const rx = dead(gp.axes[2] || 0);
+  const ry = dead(gp.axes[3] || 0);
+  const rawLt = gp.buttons[6] ? gp.buttons[6].value || 0 : 0;
+  const rawRt = gp.buttons[7] ? gp.buttons[7].value || 0 : 0;
+  const axisTriggers = gp.mapping !== 'standard' || gp.buttons.length < 8;
+  const lt = Math.max(rawLt, axisTriggers ? gp.axes[5] || 0 : 0);
+  const rt = Math.max(rawRt, axisTriggers ? gp.axes[4] || 0 : 0);
+
+  if (!padAnnounced) {
+    padAnnounced = true;
+    hud.toast('Xbox controller connected · A jump · X/RT mine · B/LT place · Y fly · Start menu', 4500);
+  }
+
+  if (!entered) {
+    if ((edge(0) || edge(9)) && !hud.el.enter.classList.contains('hidden')) hud.el.enter.click();
+    padPrev = buttons; prevLt = lt;
+    return;
+  }
+
+  if (hud.menuOpen) {
+    if (edge(9) || edge(8) || edge(1)) {
+      hud.setMenuOpen(false);
+      clearMenuFocus();
+    } else if (edge(12) || edge(14)) {
+      moveMenuFocus(-1);
+    } else if (edge(13) || edge(15)) {
+      moveMenuFocus(1);
+    } else if (edge(0)) {
+      clickMenuFocus();
+    }
+    padMining = false;
+    padPrev = buttons; prevLt = lt;
+    return;
+  }
+
+  if (edge(9) || edge(8)) {
+    hud.setMenuOpen(true);
+    menuFocus = -1;
+    padMining = false;
+    padPrev = buttons; prevLt = lt;
+    return;
+  }
+
+  padInput.forward = -ly;
+  padInput.strafe = lx;
+  padInput.sprint = Math.hypot(lx, ly) > 0.85;
+  padInput.jump = !!buttons[0] || !!buttons[12];
+  padInput.sneak = !!buttons[13];
+
+  if (!inputLocked) player.lookStick(rx, ry, dt);
+
+  if (edge(3)) setFly(!player.flying);
+  if (edge(4) || edge(14)) cycleHotbar(-1);
+  if (edge(5) || edge(15)) cycleHotbar(1);
+  if (edge(1) || (lt > 0.3 && prevLt <= 0.3)) placeBlock();
+  padMining = !!buttons[2] || rt > 0.3;
+
+  padPrev = buttons;
+  prevLt = lt;
 }
 
 function bindInput() {
@@ -604,6 +752,38 @@ function bindInput() {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => { keys.clear(); hud.releaseAll?.(); });
+
+  // Mouse wheel / trackpad: cycle the 10-slot hotbar.
+  window.addEventListener('wheel', (e) => {
+    if (!entered || inputLocked) return;
+    const dir = Math.sign(e.deltaY);
+    if (!dir) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - lastWheel < 45) return;
+    lastWheel = now;
+    cycleHotbar(dir > 0 ? 1 : -1);
+  }, { passive: false });
+
+  // Xbox / standard-mapping gamepads.
+  window.addEventListener('gamepadconnected', (e) => {
+    padIndex = e.gamepad.index;
+    padPrev = [];
+    prevLt = 0;
+    padAnnounced = false;
+  });
+  window.addEventListener('gamepaddisconnected', (e) => {
+    if (padIndex === e.gamepad.index) {
+      padIndex = null;
+      padPrev = [];
+      padAnnounced = false;
+      prevLt = 0;
+      padMining = false;
+      padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
+      padInput.sprint = false; padInput.sneak = false;
+      hud.toast('Controller disconnected', 1800);
+    }
+  });
 
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 

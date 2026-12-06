@@ -79,6 +79,7 @@ button {
   touch-action: manipulation;
 }
 button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+#menu button.pad-focus { outline: 2px solid var(--gold); outline-offset: 3px; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ══════════════ Loading ══════════════ */
@@ -720,6 +721,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   color: var(--muted);
 }
 .help div { display: flex; align-items: center; gap: 7px; }
+.help .wide { grid-column: 1 / -1; }
 kbd {
   font-family: 'Silkscreen', monospace;
   font-size: 8px;
