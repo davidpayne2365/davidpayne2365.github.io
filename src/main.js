@@ -1135,7 +1135,7 @@ function toggleSound() {
 function selectSlot(i) {
   hud.setSelected(i);
   const b = BLOCKS[hud.loadout[i]];
-  hud.toast(b ? b.name : 'Empty hotbar slot', 800);
+  hud.toast(`Slot ${i + 1} · ${b ? b.name : 'Empty'}`, 900);
   dirtySave = true;
 }
 
