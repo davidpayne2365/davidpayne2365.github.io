@@ -306,8 +306,15 @@ function buildShapeIcons() {
   };
 
   for (const block of shapeBlocks) {
-    const boxes = boxesFor(block);
-    if (block.upperVariant) boxes.push(...boxesFor(BLOCKS[block.upperVariant], 1));
+    const boxes = [];
+    if (block.stack) {
+      for (let i = 0; i < block.stack.length; i++) {
+        boxes.push(...boxesFor(BLOCKS[block.stack[i]], i));
+      }
+    } else {
+      boxes.push(...boxesFor(block));
+      if (block.upperVariant) boxes.push(...boxesFor(BLOCKS[block.upperVariant], 1));
+    }
     if (!boxes.length) continue;
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -731,11 +738,37 @@ function updateTarget(dt) {
 function breakBlock(t, id) {
   const block = BLOCKS[id];
   if (!block || block.breakable === false) return;
-  const above = block.upperVariant ? world.getBlock(t.x, t.y + 1, t.z) : 0;
-  const below = block.lowerVariant ? world.getBlock(t.x, t.y - 1, t.z) : 0;
-  if (!world.setBlock(t.x, t.y, t.z, 0)) return;
-  if (above === block.upperVariant) world.setBlock(t.x, t.y + 1, t.z, 0);
-  if (below === block.lowerVariant) world.setBlock(t.x, t.y - 1, t.z, 0);
+  let removed = false;
+
+  if (block.stackBase != null) {
+    const baseY = t.y - block.stackIndex;
+    const baseDef = BLOCKS[world.getBlock(t.x, baseY, t.z)];
+    if (baseDef?.stack) {
+      for (let i = 0; i < baseDef.stack.length; i++) {
+        if (world.getBlock(t.x, baseY + i, t.z) === baseDef.stack[i]) {
+          world.setBlock(t.x, baseY + i, t.z, 0);
+          removed = true;
+        }
+      }
+    }
+  } else if (block.stack) {
+    for (let i = 0; i < block.stack.length; i++) {
+      if (world.getBlock(t.x, t.y + i, t.z) === block.stack[i]) {
+        world.setBlock(t.x, t.y + i, t.z, 0);
+        removed = true;
+      }
+    }
+  } else {
+    const above = block.upperVariant ? world.getBlock(t.x, t.y + 1, t.z) : 0;
+    const below = block.lowerVariant ? world.getBlock(t.x, t.y - 1, t.z) : 0;
+    if (world.setBlock(t.x, t.y, t.z, 0)) {
+      if (above === block.upperVariant) world.setBlock(t.x, t.y + 1, t.z, 0);
+      if (below === block.lowerVariant) world.setBlock(t.x, t.y - 1, t.z, 0);
+      removed = true;
+    }
+  }
+
+  if (!removed && !world.setBlock(t.x, t.y, t.z, 0)) return;
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(t.x + 0.5, t.y + 0.5, t.z + 0.5, color, 14, 1);
   audio.dig((color[0] + color[1] + color[2]) / 3);
@@ -762,17 +795,32 @@ function placeBlock() {
     ? block.variants[Math.round(player.yaw / (Math.PI / 2)) & 3]
     : block.id;
   const placeDef = BLOCKS[placeId];
-  const upperId = placeDef.upperVariant;
-  if (upperId) {
-    if (y + 1 >= HEIGHT || world.getBlock(x, y + 1, z)) return;
-    if (BLOCKS[upperId].solid !== false && blockIntersectsPlayer(x, y + 1, z)) return;
-  }
-  if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
+  const stackIds = placeDef.stack;
+  if (stackIds) {
+    for (let i = 1; i < stackIds.length; i++) {
+      if (y + i >= HEIGHT || world.getBlock(x, y + i, z)) return;
+      if (BLOCKS[stackIds[i]].solid !== false && blockIntersectsPlayer(x, y + i, z)) return;
+    }
+    if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
+    for (let i = 0; i < stackIds.length; i++) {
+      if (!world.setBlock(x, y + i, z, stackIds[i])) {
+        for (let j = 0; j < i; j++) world.setBlock(x, y + j, z, 0);
+        return;
+      }
+    }
+  } else {
+    const upperId = placeDef.upperVariant;
+    if (upperId) {
+      if (y + 1 >= HEIGHT || world.getBlock(x, y + 1, z)) return;
+      if (BLOCKS[upperId].solid !== false && blockIntersectsPlayer(x, y + 1, z)) return;
+    }
+    if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
 
-  if (!world.setBlock(x, y, z, placeId)) return;
-  if (upperId && !world.setBlock(x, y + 1, z, upperId)) {
-    world.setBlock(x, y, z, 0);
-    return;
+    if (!world.setBlock(x, y, z, placeId)) return;
+    if (upperId && !world.setBlock(x, y + 1, z, upperId)) {
+      world.setBlock(x, y, z, 0);
+      return;
+    }
   }
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);

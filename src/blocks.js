@@ -139,7 +139,7 @@ export const BLOCKS = [
   { id: 55, key: 'door_open', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: true, category: 'Objects', shape: 'doorOpenLower' },
   { id: 56, key: 'fence', name: 'Oak Fence', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: true, palette: true, category: 'Objects', shape: 'fence' },
   { id: 57, key: 'window', name: 'White Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: true, category: 'Objects', shape: 'window' },
-  { id: 58, key: 'arch', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: true, category: 'Objects', shape: 'arch' },
+  { id: 58, key: 'arch', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: true, category: 'Objects', shape: 'archBase' },
   { id: 59, key: 'bench', name: 'Oak Bench', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'bench' },
   { id: 60, key: 'table', name: 'Oak Table', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#745130', solid: true, palette: true, category: 'Objects', shape: 'table' },
   { id: 61, key: 'planter', name: 'Flower Planter', icon: 'terracotta_floor_tiles', hardness: BREAK_TIME, layers: [TERRACOTTA_LAYER, TERRACOTTA_LAYER, TERRACOTTA_LAYER], accentLayer: LEAVES_LAYER, trimLayer: DARK_WOOD_LAYER, flowerLayer: YELLOW_LAYER, color: '#a96f4b', solid: true, palette: true, category: 'Objects', shape: 'planter' },
@@ -147,7 +147,7 @@ export const BLOCKS = [
   { id: 63, key: 'crate', name: 'Wooden Crate', icon: 'weathered_planks', hardness: BREAK_TIME, layers: [WEATHERED_LAYER, WEATHERED_LAYER, WEATHERED_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: RUSTY_LAYER, color: '#8c6d45', solid: true, palette: true, category: 'Objects', shape: 'crate' },
   { id: 64, key: 'barrel', name: 'Oak Barrel', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'barrel' },
   { id: 65, key: 'fountain', name: 'Stone Fountain', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: WHITE_PLASTER_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'fountain' },
-  { id: 66, key: 'column', name: 'Marble Column', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: MARBLE_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#e1ddd0', solid: true, palette: true, category: 'Objects', shape: 'column' },
+  { id: 66, key: 'column', name: 'Marble Column', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: MARBLE_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#e1ddd0', solid: true, palette: true, category: 'Objects', shape: 'columnBase' },
   { id: 67, key: 'ladder', name: 'Wooden Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'ladder' },
   { id: 68, key: 'rug', name: 'Patterned Rug', icon: 'checkered_pavement_tiles', hardness: BREAK_TIME, layers: [CHECKERED_LAYER, CHECKERED_LAYER, CHECKERED_LAYER], accentLayer: TERRACOTTA_LAYER, trimLayer: WHITE_BRICK_LAYER, color: '#b06a54', solid: false, palette: true, category: 'Objects', shape: 'rug' },
   { id: 69, key: 'campfire', name: 'Campfire', icon: 'rock_01', hardness: BREAK_TIME, layers: [TEX.STONE, TEX.STONE, TEX.STONE], accentLayer: DARK_WOOD_LAYER, trimLayer: TEX.GRAVEL, glowLayer: CRYSTAL_LAYER, glow: 2.6, color: '#d79248', solid: false, palette: true, category: 'Objects', shape: 'campfire' },
@@ -155,6 +155,7 @@ export const BLOCKS = [
   // Upper halves are placed together with their door and are not palette entries.
   { id: 70, key: 'door_upper', name: 'Oak Door', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: false, category: 'Objects', shape: 'doorUpper', upper: true, lowerId: 54 },
   { id: 71, key: 'door_open_upper', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: false, category: 'Objects', shape: 'doorOpenUpper', upper: true, lowerId: 55 },
+
 ];
 
 // Furniture and doors can face four ways. Rotated variants share the same
@@ -187,6 +188,43 @@ for (const [lowId, upId] of [[54, 70], [55, 71]]) {
     const up = BLOCKS[BLOCKS[upId].variants[rot]];
     low.upperVariant = up.id;
     up.lowerVariant = low.id;
+  }
+}
+
+BLOCKS.push(
+  // Tall, linked structures. Each base block places every part below; the
+  // parts are hidden from the palette and break together with their base.
+  { id: 96, key: 'arch_mid', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: false, category: 'Objects', shape: 'archMid', stackBase: 58, stackIndex: 1 },
+  { id: 97, key: 'arch_top', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: false, category: 'Objects', shape: 'archTop', stackBase: 58, stackIndex: 2 },
+  { id: 98, key: 'column_mid', name: 'Marble Column', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: MARBLE_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#e1ddd0', solid: true, palette: false, category: 'Objects', shape: 'columnMid', stackBase: 66, stackIndex: 1 },
+  { id: 99, key: 'column_top', name: 'Marble Column', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: MARBLE_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#e1ddd0', solid: true, palette: false, category: 'Objects', shape: 'columnTop', stackBase: 66, stackIndex: 2 },
+  { id: 100, key: 'tall_window', name: 'Tall Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: true, category: 'Objects', shape: 'tallWindowLower' },
+  { id: 101, key: 'tall_window_upper', name: 'Tall Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: false, category: 'Objects', shape: 'tallWindowUpper', stackBase: 100, stackIndex: 1 },
+  { id: 102, key: 'street_lamp', name: 'Street Lamp', icon: 'metal_plate', hardness: BREAK_TIME, layers: [METAL_LAYER, METAL_LAYER, METAL_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, glowLayer: CRYSTAL_LAYER, color: '#9fc8d2', solid: true, palette: true, category: 'Objects', shape: 'lampPostBase' },
+  { id: 103, key: 'street_lamp_mid', name: 'Street Lamp', icon: 'metal_plate', hardness: BREAK_TIME, layers: [METAL_LAYER, METAL_LAYER, METAL_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, glowLayer: CRYSTAL_LAYER, color: '#9fc8d2', solid: true, palette: false, category: 'Objects', shape: 'lampPostMid', stackBase: 102, stackIndex: 1 },
+  { id: 104, key: 'street_lamp_top', name: 'Street Lamp', icon: 'metal_plate', hardness: BREAK_TIME, layers: [METAL_LAYER, METAL_LAYER, METAL_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: METAL_LAYER, glowLayer: CRYSTAL_LAYER, glow: 2.4, color: '#9fc8d2', solid: true, palette: false, category: 'Objects', shape: 'lampPostTop', stackBase: 102, stackIndex: 2 },
+  { id: 105, key: 'bookshelf', name: 'Bookshelf', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: OAK_LAYER, flowerLayer: YELLOW_LAYER, color: '#745130', solid: true, palette: true, category: 'Objects', shape: 'bookshelfLower' },
+  { id: 106, key: 'bookshelf_top', name: 'Bookshelf', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: OAK_LAYER, flowerLayer: YELLOW_LAYER, color: '#745130', solid: true, palette: false, category: 'Objects', shape: 'bookshelfUpper', stackBase: 105, stackIndex: 1 },
+  { id: 107, key: 'chair', name: 'Oak Chair', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'chair' },
+  { id: 108, key: 'stool', name: 'Oak Stool', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'stool' },
+  { id: 109, key: 'birdbath', name: 'Birdbath', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: WHITE_PLASTER_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'birdbath' },
+  { id: 110, key: 'tall_ladder', name: 'Tall Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'ladder' },
+  { id: 111, key: 'tall_ladder_upper', name: 'Tall Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: false, category: 'Objects', shape: 'ladder', stackBase: 110, stackIndex: 1 },
+);
+
+// Link vertical multi-block structures. Breaking any part removes the whole object.
+for (const [baseId, partIds] of [
+  [58, [58, 96, 97]],
+  [66, [66, 98, 99]],
+  [100, [100, 101]],
+  [102, [102, 103, 104]],
+  [105, [105, 106]],
+  [110, [110, 111]],
+]) {
+  BLOCKS[baseId].stack = partIds;
+  for (let i = 1; i < partIds.length; i++) {
+    BLOCKS[partIds[i]].stackBase = baseId;
+    BLOCKS[partIds[i]].stackIndex = i;
   }
 }
 

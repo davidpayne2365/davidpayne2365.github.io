@@ -200,7 +200,13 @@ assert.equal(BLOCKS[12].hardness, Infinity, 'water unbreakable');
 console.log('· shaped objects');
 for (const b of BLOCKS) assert.equal(BLOCKS[b.id], b, 'block id matches array index');
 const shaped = BLOCKS.filter((b) => b.shape && b.palette);
-assert.equal(shaped.length, 16, 'sixteen non-cube objects');
+assert.equal(shaped.length, 23, 'twenty-three non-cube objects');
+assert.equal(BLOCKS[58].stack.length, 3, 'arch is three blocks high');
+assert.equal(BLOCKS[96].stackBase, 58, 'arch middle links to base');
+assert.equal(BLOCKS[100].stack.length, 2, 'tall window is two blocks high');
+assert.equal(BLOCKS[102].stack.length, 3, 'street lamp is three blocks high');
+assert.equal(BLOCKS[105].stack.length, 2, 'bookshelf is two blocks high');
+assert.equal(BLOCKS[110].stack.length, 2, 'tall ladder is two blocks high');
 assert.equal(BLOCKS[54].variants.length, 4, 'door has four facing variants');
 assert.equal(BLOCKS[54].upperId, 70, 'door has an upper half');
 assert.equal(BLOCKS[70].lowerId, 54, 'door upper links back to its lower half');
@@ -224,6 +230,12 @@ for (const b of shaped) {
     if (b[key] != null) assert.ok(b[key] >= 0 && b[key] < TEX_SOURCES.length, `valid ${key}`);
   }
 }
+const stackWorld = new World(scene, material, 0);
+for (let i = 0; i < BLOCKS[58].stack.length; i++) stackWorld.setBlock(8, 20 + i, 8, BLOCKS[58].stack[i]);
+const stackGeo = stackWorld.geometryFor(stackWorld.chunks.get('0,0'));
+assert.ok(stackGeo && stackGeo.index.count > 0, 'stacked arch geometry builds');
+assert.equal(stackWorld.isSolid(8, 20, 8), false, 'arch is walk-through');
+assert.equal(stackWorld.isSolid(8, 22, 8), false, 'arch top is walk-through');
 const rotated = new World(scene, material, 0);
 rotated.setBlock(4, 20, 4, BLOCKS[54].variants[1]);
 const rotatedGeo = rotated.geometryFor(rotated.chunks.get('0,0'));
