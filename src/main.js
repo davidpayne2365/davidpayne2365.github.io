@@ -26,6 +26,8 @@ function chooseWorld() {
 const worldId = chooseWorld();
 const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
+let autoStepSetting = true;
+try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
 try { if (hasWorld(worldId)) localStorage.setItem('skyforge.world', worldId); } catch { /* ignore */ }              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
 const REACH = 10;                    // blocks (was 7) — place and mine a little further
@@ -125,7 +127,9 @@ hud = new HUD({
   },
   onSound: toggleSound,
   onAutoStep: (on) => {
+    autoStepSetting = on;
     player.autoStep = on;
+    try { localStorage.setItem('skyforge.autostep', on ? 'on' : 'off'); } catch { /* ignore */ }
     dirtySave = true;
     hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
   },
@@ -186,6 +190,8 @@ async function boot() {
     player = new Player(world);
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
     player.pos.copy(player.spawn);
+    player.autoStep = autoStepSetting;
+    hud.setAutoStep(autoStepSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
     hud.setInventory(inv);
@@ -1080,7 +1086,6 @@ function readSave() {
   }
   if (Number.isFinite(d.yaw)) player.yaw = d.yaw;
   if (Number.isFinite(d.pitch)) player.pitch = Math.max(-1.5, Math.min(1.5, d.pitch));
-  if (d.autoStep === false) { player.autoStep = false; hud.setAutoStep(false); }
   if (d.fly) { player.flying = true; hud.setFly(true); }
   if (typeof d.sound === 'boolean') { soundOn = d.sound; hud.setSound(soundOn); }
 }
@@ -1101,7 +1106,6 @@ function saveNow() {
       pos: [player.pos.x, player.pos.y, player.pos.z],
       yaw: player.yaw,
       pitch: player.pitch,
-      autoStep: player.autoStep,
       fly: player.flying,
       sound: soundOn,
     };
