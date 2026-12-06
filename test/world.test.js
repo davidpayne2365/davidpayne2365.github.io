@@ -251,6 +251,19 @@ assert.equal(shapeWorld.isSolid(4, 20, 2), true, 'fence is solid');
 assert.equal(shapeWorld.isSolid(2, 21, 2), true, 'closed door upper half is solid');
 assert.equal(shapeWorld.isSolid(3, 21, 2), false, 'open door upper half is walk-through');
 
+console.log('· spawn showcase');
+for (const worldId of ['flat', 'valley']) {
+  const w = getWorld(worldId);
+  assert.equal(w.showcase.objects.length, PALETTE.filter((b) => b.category === 'Objects').length, worldId + ' exhibits every object');
+  assert.ok(w.showcase.objects.length >= 37, worldId + ' has a full gallery');
+  const exhibit = w.showcase.objects[0];
+  assert.ok(w.blockAt(exhibit.x, exhibit.y, exhibit.z) > 0, worldId + ' exhibit is placed');
+  assert.equal(w.blockAt(Math.floor(w.spawn[0]), Math.floor(w.spawn[1]), Math.floor(w.spawn[2])), 0, worldId + ' spawn is clear');
+  assert.ok(w.blockAt(exhibit.x, w.showcase.baseY, exhibit.z) > 0, worldId + ' exhibition floor');
+}
+assert.equal(getWorld('flat').spawnYaw, 0, 'flatlands faces the gallery');
+assert.ok(Math.abs(getWorld('valley').spawnYaw - Math.PI / 2) < 0.01, 'valley faces the gallery');
+
 console.log('· valley world');
 assert.equal(HOTBAR.length, 10, 'ten hotbar slots');
 assert.ok(PALETTE.length >= 40, 'palette has all the nice textures');

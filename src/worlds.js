@@ -2,6 +2,7 @@
 // rolling, lake-and-forest landscape with snowy peaks, saved as its own world.
 import { BLOCKS, BEDROCK, LEAVES, WATER } from './blocks.js';
 import { CHUNK, HEIGHT, SPAWN, defaultId } from './world.js';
+import { buildShowcase, applyShowcase } from './showcase.js';
 
 const ID = Object.fromEntries(BLOCKS.map((b) => [b.key, b.id]));
 const { grass: GRASS, dirt: DIRT, stone: STONE, sand: SAND, snow: SNOW, planks: PLANKS, gravel: GRAVEL } = ID;
@@ -14,7 +15,11 @@ class FlatGenerator {
     this.name = 'Flatlands';
     this.saveKey = 'skyforge.flatlands.v1';
     this.spawn = [SPAWN.x, SPAWN.y, SPAWN.z];
-    this.spawnYaw = 0.25;
+    this.showcase = buildShowcase({
+      axis: 'z', baseY: SPAWN.y - 1, cx: 0, cz: -13,
+      spawn: this.spawn, foundation: false,
+    });
+    this.spawnYaw = 0;
   }
   fillChunk(cx, cz, data) {
     for (let y = 0; y < HEIGHT; y++) {
@@ -23,8 +28,12 @@ class FlatGenerator {
       const off = y * CHUNK * CHUNK;
       data.fill(id, off, off + CHUNK * CHUNK);
     }
+    applyShowcase(this.showcase, cx, cz, data);
   }
-  blockAt(x, y, z) { return defaultId(y); }
+  blockAt(x, y, z) {
+    const s = this.showcase?.blocks.get(x + ',' + y + ',' + z);
+    return s !== undefined ? s : defaultId(y);
+  }
   isWater() { return false; }
 }
 
@@ -64,9 +73,15 @@ class ValleyGenerator {
     this.spawn = this.findSpawn();
     this.temple = this.buildTemple();
     this.glowPoints = this.temple ? this.temple.lamps : [];
-    if (this.temple) {
-      this.spawnYaw = Math.atan2(-(this.temple.cx - this.spawn[0]), -(this.temple.cz - this.spawn[2]));
-    }
+    this.showcase = buildShowcase({
+      axis: 'x',
+      baseY: Math.round(this.spawn[1]) - 1,
+      cx: Math.round(this.spawn[0]) - 14,
+      cz: Math.round(this.spawn[2]),
+      spawn: this.spawn,
+      foundation: true,
+    });
+    this.spawnYaw = Math.PI / 2;
   }
 
   heightAt(x, z) {
@@ -93,6 +108,11 @@ class ValleyGenerator {
   }
 
   treeAt(cx, cz) {
+    if (this.showcase) {
+      const sx = cx * 8, sz = cz * 8;
+      if (sx >= this.showcase.x0 - 8 && sx <= this.showcase.x1 + 8
+        && sz >= this.showcase.z0 - 8 && sz <= this.showcase.z1 + 8) return null;
+    }
     if (this.temple) {
       const t = this.temple;
       if (cx * 8 >= t.x0 - 8 && cx * 8 <= t.x1 + 8 && cz * 8 >= t.z0 - 8 && cz * 8 <= t.z1 + 20) return null;
@@ -149,6 +169,8 @@ class ValleyGenerator {
   }
 
   blockAt(x, y, z) {
+    const show = this.showcase?.blocks.get(x + ',' + y + ',' + z);
+    if (show !== undefined) return show;
     const t = this.temple;
     if (t) {
       const b = t.blocks.get(x + ',' + y + ',' + z);
@@ -203,6 +225,8 @@ class ValleyGenerator {
     }
     // The temple overrides terrain and trees in its plateau/stair area.
     if (this.temple) this.applyTempleToChunk(cx, cz, data);
+    // The spawn gallery sits west of the temple and replaces the terrain there.
+    applyShowcase(this.showcase, cx, cz, data);
   }
 
   isWater(x, y, z) {
