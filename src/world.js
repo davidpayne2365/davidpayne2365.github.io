@@ -2,7 +2,7 @@
 // authored face culling, baked vertex ambient occlusion, and precise voxel
 // DDA raycasting for placing and mining.
 import * as THREE from '../public/vendor/three.module.js';
-import { BLOCKS, faceLayer, BEDROCK } from './blocks.js';
+import { BLOCKS, faceLayer, BEDROCK, WATER } from './blocks.js';
 
 export const CHUNK = 16;
 export const HEIGHT = 64;
@@ -33,10 +33,12 @@ const FACES = [
 ];
 
 export class World {
-  constructor(scene, material, radius = 6) {
+  constructor(scene, material, radius = 6, generator = null, waterMaterial = null) {
     this.scene = scene;
     this.material = material;
     this.radius = radius;
+    this.generator = generator;
+    this.waterMaterial = waterMaterial;
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
     this.dirty = new Set();
@@ -54,15 +56,19 @@ export class World {
     let ch = this.chunks.get(key);
     if (ch) return ch;
     const data = new Uint8Array(CHUNK * CHUNK * HEIGHT);
-    for (let y = 0; y < HEIGHT; y++) {
-      const id = defaultId(y);
-      if (!id) continue;
-      const off = y * CS2;
-      data.fill(id, off, off + CS2);
+    if (this.generator) {
+      this.generator.fillChunk(cx, cz, data);
+    } else {
+      for (let y = 0; y < HEIGHT; y++) {
+        const id = defaultId(y);
+        if (!id) continue;
+        const off = y * CS2;
+        data.fill(id, off, off + CS2);
+      }
     }
     const edits = this.editsByChunk.get(key);
     if (edits) for (const [idx, id] of edits) data[idx] = id;
-    ch = { cx, cz, data, mesh: null, queued: false, dirty: false };
+    ch = { cx, cz, data, mesh: null, waterMesh: null, built: false, queued: false, dirty: false };
     this.chunks.set(key, ch);
     return ch;
   }
@@ -80,7 +86,7 @@ export class World {
       const idx = (x - Math.floor(x / CHUNK) * CHUNK) + (z - Math.floor(z / CHUNK) * CHUNK) * CHUNK + y * CS2;
       if (edits.has(idx)) return edits.get(idx);
     }
-    return defaultId(y);
+    return this.generator ? this.generator.blockAt(x, y, z) : defaultId(y);
   }
 
   setBlock(x, y, z, id) {
@@ -99,7 +105,8 @@ export class World {
 
     let edits = this.editsByChunk.get(key);
     if (!edits) { edits = new Map(); this.editsByChunk.set(key, edits); }
-    if (id === defaultId(y)) edits.delete(idx); else edits.set(idx, id);
+    const base = this.generator ? this.generator.blockAt(x, y, z) : defaultId(y);
+    if (id === base) edits.delete(idx); else edits.set(idx, id);
     if (!edits.size) this.editsByChunk.delete(key);
 
     // Rebuild neighbours when an edit touches a chunk seam.
@@ -140,11 +147,19 @@ export class World {
       const idx = (x - cx * CHUNK) + (z - cz * CHUNK) * CHUNK + y * CS2;
       let edits = this.editsByChunk.get(key);
       if (!edits) { edits = new Map(); this.editsByChunk.set(key, edits); }
-      if (id === defaultId(y)) edits.delete(idx); else edits.set(idx, id);
+      const base = this.generator ? this.generator.blockAt(x, y, z) : defaultId(y);
+      if (id === base) edits.delete(idx); else edits.set(idx, id);
       const ch = this.chunks.get(key);
       if (ch) ch.data[idx] = id;
     }
   }
+
+  isSolid(x, y, z) {
+    const id = this.getBlock(x, y, z);
+    return id !== 0 && BLOCKS[id].solid !== false;
+  }
+
+  isWater(x, y, z) { return this.getBlock(x, y, z) === WATER; }
 
   /* ───────────────────────── meshing ───────────────────────── */
 
@@ -154,14 +169,14 @@ export class World {
     const positions = [], normals = [], uvs = [], layers = [], aos = [], indices = [];
     let vcount = 0;
 
-    const solid = (x, y, z) => this.getBlock(x, y, z) !== 0;
+    const solid = (x, y, z) => { const nid = this.getBlock(x, y, z); return nid !== 0 && nid !== WATER; };
 
     for (let y = 0; y < HEIGHT; y++) {
       const yOff = y * CS2;
       for (let z = 0; z < CHUNK; z++) {
         for (let x = 0; x < CHUNK; x++) {
           const id = data[x + z * CHUNK + yOff];
-          if (!id) continue;
+          if (!id || id === WATER) continue;
           const block = BLOCKS[id];
           const wx = ox + x, wz = oz + z;
           for (let f = 0; f < 6; f++) {
@@ -220,21 +235,69 @@ export class World {
     return g;
   }
 
+  waterGeometryFor(ch) {
+    const { cx, cz, data } = ch;
+    const ox = cx * CHUNK, oz = cz * CHUNK;
+    const positions = [], normals = [], indices = [];
+    let vcount = 0;
+    for (let y = 0; y < HEIGHT; y++) {
+      const yOff = y * CS2;
+      for (let z = 0; z < CHUNK; z++) {
+        for (let x = 0; x < CHUNK; x++) {
+          if (data[x + z * CHUNK + yOff] !== WATER) continue;
+          const wx = ox + x, wz = oz + z;
+          const above = this.getBlock(wx, y + 1, wz);
+          if (above === WATER || (above !== 0 && above !== WATER)) continue;
+          const yy = y + 1;
+          positions.push(wx, yy, wz + 1, wx + 1, yy, wz + 1, wx + 1, yy, wz, wx, yy, wz);
+          normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+          indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
+          vcount += 4;
+        }
+      }
+    }
+    if (!vcount) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setIndex(indices);
+    g.computeBoundingSphere();
+    return g;
+  }
+
   buildMesh(ch) {
     if (ch.mesh) {
       this.scene.remove(ch.mesh);
       ch.mesh.geometry.dispose();
       ch.mesh = null;
     }
+    if (ch.waterMesh) {
+      this.scene.remove(ch.waterMesh);
+      ch.waterMesh.geometry.dispose();
+      ch.waterMesh = null;
+    }
     const g = this.geometryFor(ch);
     ch.dirty = false;
-    if (!g) return;
-    const mesh = new THREE.Mesh(g, this.material);
-    mesh.matrixAutoUpdate = false;
-    mesh.frustumCulled = true;
-    mesh.userData.chunk = `${ch.cx},${ch.cz}`;
-    this.scene.add(mesh);
-    ch.mesh = mesh;
+    if (g) {
+      const mesh = new THREE.Mesh(g, this.material);
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = true;
+      mesh.userData.chunk = `${ch.cx},${ch.cz}`;
+      this.scene.add(mesh);
+      ch.mesh = mesh;
+    }
+    if (this.waterMaterial) {
+      const wg = this.waterGeometryFor(ch);
+      if (wg) {
+        const wm = new THREE.Mesh(wg, this.waterMaterial);
+        wm.matrixAutoUpdate = false;
+        wm.frustumCulled = true;
+        wm.renderOrder = 4;
+        this.scene.add(wm);
+        ch.waterMesh = wm;
+      }
+    }
+    ch.built = true;
   }
 
   /* ───────────────────────── streaming ───────────────────────── */
@@ -249,7 +312,7 @@ export class World {
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
         const ch = this.createChunk(ccx + dx, ccz + dz);
-        if (!ch.mesh && !ch.queued) { ch.queued = true; this.queue.push(ch); added = true; }
+        if (!ch.built && !ch.queued) { ch.queued = true; this.queue.push(ch); added = true; }
       }
     }
     // Near chunks first.
@@ -269,12 +332,18 @@ export class World {
           this.scene.remove(ch.mesh);
           ch.mesh.geometry.dispose();
           ch.mesh = null;
-          ch.queued = false;
         }
+        if (ch.waterMesh) {
+          this.scene.remove(ch.waterMesh);
+          ch.waterMesh.geometry.dispose();
+          ch.waterMesh = null;
+        }
+        ch.built = false;
+        ch.queued = false;
         if (d > r + 5 && !this.editsByChunk.has(key)) this.chunks.delete(key);
       }
     }
-    this.queue = this.queue.filter((ch) => this.chunks.get(KEY(ch.cx, ch.cz)) === ch && !ch.mesh);
+    this.queue = this.queue.filter((ch) => this.chunks.get(KEY(ch.cx, ch.cz)) === ch && !ch.built);
   }
 
   update(pos, budget = 3) {
@@ -285,7 +354,7 @@ export class World {
     for (const key of this.dirty) {
       const ch = this.chunks.get(key);
       this.dirty.delete(key);
-      if (ch && ch.mesh) { this.buildMesh(ch); rebuilt++; }
+      if (ch && ch.built) { this.buildMesh(ch); rebuilt++; }
       if (rebuilt >= 4) break;
     }
 
@@ -293,7 +362,7 @@ export class World {
     while (this.queue.length && built < budget) {
       const ch = this.queue.shift();
       ch.queued = false;
-      if (this.chunks.get(KEY(ch.cx, ch.cz)) !== ch || ch.mesh) continue;
+      if (this.chunks.get(KEY(ch.cx, ch.cz)) !== ch || ch.built) continue;
       this.buildMesh(ch);
       built++;
     }
@@ -315,7 +384,7 @@ export class World {
     let tMaxY = stepY > 0 ? (y + 1 - origin.y) / dir.y : stepY < 0 ? (origin.y - y) / -dir.y : Infinity;
     let tMaxZ = stepZ > 0 ? (z + 1 - origin.z) / dir.z : stepZ < 0 ? (origin.z - z) / -dir.z : Infinity;
 
-    if (this.getBlock(x, y, z)) return { x, y, z, nx: 0, ny: 1, nz: 0, dist: 0 };
+    if (this.getBlock(x, y, z) && this.getBlock(x, y, z) !== WATER) return { x, y, z, nx: 0, ny: 1, nz: 0, dist: 0 };
 
     let dist = 0;
     let nx = 0, ny = 0, nz = 0;
@@ -331,7 +400,7 @@ export class World {
         nx = 0; ny = 0; nz = -stepZ;
       }
       if (dist > maxDist) return null;
-      if (this.getBlock(x, y, z)) return { x, y, z, nx, ny, nz, dist };
+      if (this.getBlock(x, y, z) && this.getBlock(x, y, z) !== WATER) return { x, y, z, nx, ny, nz, dist };
     }
     return null;
   }

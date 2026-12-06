@@ -8,16 +8,32 @@ import { Sky } from './sky.js';
 import { Weather } from './weather.js';
 import { HUD } from './hud.js';
 import { AudioEngine } from './audio.js';
+import { getWorld, hasWorld } from './worlds.js';
+import { createWaterMaterial } from './water.js';
 
-const SAVE_KEY = 'skyforge.flatlands.v1';
-const DAY_LENGTH = 600;              // seconds for a full 24h cycle
+const DAY_LENGTH = 600;
+
+// Which world are we loading? A URL override wins, then the saved choice.
+function chooseWorld() {
+  let id = null;
+  try { id = new URLSearchParams(location.search).get('world'); } catch { /* ignore */ }
+  if (!hasWorld(id)) {
+    try { id = localStorage.getItem('skyforge.world'); } catch { /* ignore */ }
+  }
+  if (!hasWorld(id)) id = 'flat';
+  return id;
+}
+const worldId = chooseWorld();
+const worldDef = getWorld(worldId);
+const saveKey = worldDef.saveKey;
+try { if (hasWorld(worldId)) localStorage.setItem('skyforge.world', worldId); } catch { /* ignore */ }              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
 const REACH = 10;                    // blocks (was 7) — place and mine a little further
 
 const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
-let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat;
+let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat;
 let particles, highlight;
 let entered = false, inputLocked = false;
 let skyMode = 'auto', timeOfDay = 8.6, nightVariant = 0;
@@ -69,6 +85,14 @@ hud = new HUD({
     dirtySave = true;
     hud.toast('Night sky: ' + sky.variant.name, 1500);
   },
+  onWorld: (id) => {
+    if (!hasWorld(id) || id === worldId) return;
+    saveNow();
+    try { localStorage.setItem('skyforge.world', id); } catch { /* ignore */ }
+    const url = new URL(location.href);
+    url.searchParams.set('world', id);
+    location.replace(url.toString());
+  },
   onSky: (mode) => {
     skyMode = mode;
     if (mode === 'day') timeOfDay = 12;
@@ -93,6 +117,10 @@ boot();
 
 async function boot() {
   try {
+    const brand = document.querySelector('.brand p');
+    if (brand) brand.textContent = worldDef.name.toUpperCase();
+    const subtitle = document.querySelector('.panel-head p');
+    if (subtitle) subtitle.textContent = worldDef.name + ' · your world';
     if (!window.WebGL2RenderingContext) {
       hud.showError('This world needs WebGL 2. Try a newer browser.');
       return;
@@ -131,17 +159,22 @@ async function boot() {
       hud.setProgress(0.33 + p * 0.5, 'Bringing in the sky…');
     });
 
-    world = new World(scene, worldMat, 6);
+    waterMat = createWaterMaterial();
+    world = new World(scene, worldMat, 6, worldDef, waterMat);
     player = new Player(world);
+    player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
+    player.pos.copy(player.spawn);
+    if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
     hud.setInventory(inv);
     hud.setSelected(hud.selected);
     hud.setSkyMode(skyMode);
     hud.setWeatherMode('auto');
+    hud.setWorld(worldId);
     sky.setNightVariant(nightVariant);
     hud.setNightVariant(nightVariant);
 
-    hud.setProgress(0.84, 'Planting the flatlands…');
+    hud.setProgress(0.84, worldDef.id === 'valley' ? 'Growing forests and lakes…' : 'Planting the flatlands…');
     buildParticles();
     buildHighlight();
 
@@ -383,6 +416,7 @@ function loop(now) {
   lastWeather = w;
   lastEnv = env;
   applyLighting(env);
+  waterMat.uniforms.uTime.value += dt;
 
   world.update(player.pos, 3);
   placeCooldown = Math.max(0, placeCooldown - dt);
@@ -416,6 +450,15 @@ function applyLighting(env) {
   u.uFogColor.value.copy(env.fogColor);
   u.uFogNear.value = env.fogNear;
   u.uFogFar.value = env.fogFar;
+  const w = waterMat?.uniforms;
+  if (w) {
+    w.uSunDir.value.copy(env.lightDir);
+    w.uSunColor.value.copy(env.sunColor);
+    w.uAmbColor.value.copy(env.ambColor);
+    w.uFogColor.value.copy(env.fogColor);
+    w.uFogNear.value = env.fogNear;
+    w.uFogFar.value = env.fogFar;
+  }
 }
 
 /* ───────────────────────── targeting / mining / placing ───────────────────────── */
@@ -792,7 +835,7 @@ function onResize() {
 function readSave() {
   for (const b of HOTBAR) inv[b.id] = 64;
   let d = null;
-  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { d = null; }
+  try { d = JSON.parse(localStorage.getItem(saveKey) || 'null'); } catch { d = null; }
   if (!d || d.v !== 1) { hud.setSelected(0); return; }
 
   if (Array.isArray(d.edits)) world.loadEdits(d.edits);
@@ -802,7 +845,7 @@ function readSave() {
       if (Number.isFinite(n)) inv[b.id] = Math.max(0, Math.min(999, n));
     }
   }
-  if (Number.isFinite(d.slot)) hud.setSelected(Math.max(0, Math.min(8, d.slot)));
+  if (Number.isFinite(d.slot)) hud.setSelected(Math.max(0, Math.min(9, d.slot)));
   if (Number.isFinite(d.time) && d.time >= 0 && d.time < 24) timeOfDay = d.time;
   if (Number.isFinite(d.nightVariant)) nightVariant = Math.max(0, Math.min(4, d.nightVariant));
   if (typeof d.sky === 'string' && ['auto', 'day', 'sunset', 'night'].includes(d.sky)) {
@@ -843,7 +886,7 @@ function saveNow() {
       fly: player.flying,
       sound: soundOn,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(saveKey, JSON.stringify(data));
   } catch (e) {
     console.warn('Save failed', e);
   }
@@ -853,6 +896,6 @@ function saveNow() {
 
 function resetWorld() {
   ignoreSave = true;
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(saveKey); } catch { /* ignore */ }
   location.reload();
 }

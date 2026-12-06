@@ -39,6 +39,7 @@ export class HUD {
       closeMenu: document.getElementById('closeMenu'),
       soundBtn: document.getElementById('soundBtn'),
       soundBtn2: document.getElementById('soundBtn2'),
+      worldSeg: document.getElementById('worldSeg'),
       skySeg: document.getElementById('skySeg'),
       nightSeg: document.getElementById('nightSeg'),
       weatherSeg: document.getElementById('weatherSeg'),
@@ -121,6 +122,7 @@ export class HUD {
   bindHotbarKeys() {
     window.addEventListener('keydown', (e) => {
       if (e.key >= '1' && e.key <= '9') this.o.onSelect?.(Number(e.key) - 1);
+      else if (e.key === '0') this.o.onSelect?.(9);
     });
   }
 
@@ -295,6 +297,12 @@ export class HUD {
     this.el.closeMenu.addEventListener('click', close);
     this.el.menu.addEventListener('click', (e) => { if (e.target === this.el.menu) close(); });
 
+    this.el.worldSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-value]');
+      if (!b) return;
+      this.setSeg(this.el.worldSeg, b.dataset.value);
+      this.o.onWorld?.(b.dataset.value);
+    });
     this.el.skySeg.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-value]');
       if (!b) return;
@@ -383,6 +391,7 @@ export class HUD {
     this.el.soundBtn2.setAttribute('aria-pressed', String(on));
   }
 
+  setWorld(value) { this.setSeg(this.el.worldSeg, value); }
   setSkyMode(value) { this.setSeg(this.el.skySeg, value); }
   setNightVariant(value) { this.setSeg(this.el.nightSeg, String(value)); }
   setWeatherMode(value) { this.setSeg(this.el.weatherSeg, value); }

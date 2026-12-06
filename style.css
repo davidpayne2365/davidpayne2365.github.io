@@ -551,7 +551,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .bottom-right { bottom: calc(var(--safe-b) + var(--slot) + 34px); }
 }
 @media (max-width: 380px) {
-  :root { --slot: 31px; --gap: 3px; }
+  :root { --slot: 28px; --gap: 2px; }
   .hotbar { border-radius: 12px; padding: 4px; }
   .slot { border-radius: 7px; }
   .status { padding: 0 10px; height: 34px; font-size: 12px; }

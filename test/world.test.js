@@ -3,6 +3,9 @@ import * as THREE from '../public/vendor/three.module.js';
 import { World, CHUNK, HEIGHT, SURFACE, defaultId } from '../src/world.js';
 import { Player } from '../src/player.js';
 import { Sky } from '../src/sky.js';
+import { getWorld } from '../src/worlds.js';
+import { WATER, LEAVES, HOTBAR } from '../src/blocks.js';
+import { createWaterMaterial } from '../src/water.js';
 
 const scene = new THREE.Scene();
 const material = new THREE.MeshBasicMaterial();
@@ -148,5 +151,37 @@ sky.setNightVariant(2); // Moonrise
 sky.update(0.016, camera, { timeOfDay: 0.5, mode: 'auto' });
 assert.ok(sky.uniforms.moonSize.value > 1.2, 'larger moon');
 sky.setNightVariant(0);
+
+console.log('· valley world');
+assert.equal(HOTBAR.length, 10, 'ten hotbar slots');
+const valley = getWorld('valley');
+assert.ok(valley.spawn[1] > 11, 'valley spawn is on land');
+const vw = new World(scene, material, 2, valley, createWaterMaterial());
+const vp = new THREE.Vector3(valley.spawn[0], valley.spawn[1], valley.spawn[2]);
+vw.refreshAround(vp, true);
+let vguard = 0;
+while (vw.queue.length && vguard++ < 10) vw.update(vp, 50);
+let water = 0, leaves = 0, trees = 0;
+let waterAt = null, waterChunk = null;
+for (const ch of vw.chunks.values()) {
+  for (let y = 0; y < HEIGHT; y++) for (let z = 0; z < CHUNK; z++) for (let x = 0; x < CHUNK; x++) {
+    const id = ch.data[x + z * CHUNK + y * CHUNK * CHUNK];
+    if (id === WATER) { water++; if (!waterAt) { waterAt = [ch.cx * CHUNK + x, y, ch.cz * CHUNK + z]; waterChunk = ch; } }
+    if (id === LEAVES) leaves++;
+  }
+}
+assert.ok(water > 0, 'valley has water');
+assert.ok(leaves > 0, 'valley has leaves');
+assert.ok(vw.waterGeometryFor(waterChunk).getAttribute('position').count > 0, 'water surface geometry');
+assert.ok([...vw.chunks.values()].some((c) => c.waterMesh), 'water mesh built');
+assert.equal(vw.isWater(waterAt[0], waterAt[1], waterAt[2]), true, 'water detected');
+assert.equal(vw.isSolid(waterAt[0], waterAt[1], waterAt[2]), false, 'water is walk-through');
+const seaHit = vw.raycast(new THREE.Vector3(waterAt[0] + 0.5, 40, waterAt[2] + 0.5), new THREE.Vector3(0, -1, 0), 40);
+assert.ok(seaHit && seaHit.y < waterAt[1], 'ray passes through water to the floor');
+assert.equal(vw.getBlock(Math.floor(vp.x), Math.floor(vp.y), Math.floor(vp.z)), 0, 'spawn is clear');
+for (let k = 0; k <= 2; k++) {
+  const h = valley.heightAt(vp.x + k * 9, vp.z - k * 7);
+  assert.ok(h >= 3 && h <= 38, 'valley heights in range');
+}
 
 console.log('\nAll tests passed.');

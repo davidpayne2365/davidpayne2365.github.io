@@ -37,7 +37,7 @@ export class Player {
     for (let y = minY; y <= maxY; y++)
       for (let z = minZ; z <= maxZ; z++)
         for (let x = minX; x <= maxX; x++)
-          if (this.world.getBlock(x, y, z)) return true;
+          if (this.world.isSolid(x, y, z)) return true;
     return false;
   }
 
@@ -76,7 +76,11 @@ export class Player {
     const flying = this.flying;
     const sneak = !!input.sneak;
     const sprint = !!input.sprint && !sneak;
-    const speed = flying ? (sprint ? 16 : 10.5) : sneak ? 2.1 : sprint ? 6.5 : 4.4;
+    const inWater = !flying && (
+      this.world.isWater(this.pos.x, this.pos.y + 0.4, this.pos.z) ||
+      this.world.isWater(this.pos.x, this.pos.y + 1.2, this.pos.z)
+    );
+    const speed = flying ? (sprint ? 16 : 10.5) : inWater ? 3.1 : sneak ? 2.1 : sprint ? 6.5 : 4.4;
 
     // Desired horizontal velocity.
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -86,7 +90,7 @@ export class Player {
     if (len > 1) { wx /= len; wz /= len; }
     const targetX = wx * speed;
     const targetZ = wz * speed;
-    const response = flying ? 9 : this.onGround ? (sneak ? 16 : 13) : 3.5;
+    const response = flying ? 9 : inWater ? 8 : this.onGround ? (sneak ? 16 : 13) : 3.5;
     const k = 1 - Math.exp(-response * dt);
     this.vel.x += (targetX - this.vel.x) * k;
     this.vel.z += (targetZ - this.vel.z) * k;
@@ -96,6 +100,12 @@ export class Player {
       const up = (input.jump ? 1 : 0) - (input.sneak ? 1 : 0);
       const targetY = up * speed * 0.9;
       this.vel.y += (targetY - this.vel.y) * (1 - Math.exp(-12 * dt));
+      this.onGround = false;
+    } else if (inWater) {
+      // Swim: sink slowly, hold jump to rise.
+      this.vel.y -= 7 * dt;
+      if (input.jump) this.vel.y += 22 * dt;
+      this.vel.y = Math.max(-3.5, Math.min(4.2, this.vel.y));
       this.onGround = false;
     } else {
       if (input.jump && !this._prevJump && this.onGround) {
