@@ -59,8 +59,9 @@ void main() {
     if (i >= uLightCount) break;
     vec3 toLight = uLightPos[i] - vWorld;
     float d = length(toLight);
-    float atten = clamp(1.0 - d / max(uLightRange[i], 0.001), 0.0, 1.0);
-    atten *= atten;
+    float norm = d / max(uLightRange[i], 0.001);
+    float atten = 1.0 / (1.0 + d * d * 0.18);
+    atten *= pow(clamp(1.0 - norm, 0.0, 1.0), 2.0);
     float ndl2 = max(dot(n, toLight / max(d, 0.0001)), 0.0);
     col += uLightColor[i] * atten * (0.30 + 0.70 * ndl2) * uLightStrength[i] * 0.72;
   }

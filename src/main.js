@@ -16,6 +16,12 @@ const DAY_LENGTH = 600;
 const TORCH_ID = BLOCKS.find((b) => b.key === 'torch')?.id ?? -1;
 let heldTorch = null, heldTorchFlame = null, heldTorchGlow = null;
 const heldLightPos = new THREE.Vector3();
+const OCC_N = 32;
+let occTexture = null;
+const occOrigin = new THREE.Vector3();
+const occLast = new THREE.Vector3(Infinity, Infinity, Infinity);
+let occTimer = 0;
+let occDirty = true;
 let lightClock = 0;
 
 // Which world are we loading? A URL override wins, then the saved choice.
@@ -242,6 +248,7 @@ async function boot() {
     }
     waterMat = waterMats[12];
     world = new World(scene, worldMat, 6, worldDef, waterMats);
+    initOccupancy();
     buildGlowField(worldDef.glowPoints || []);
     player = new Player(world);
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
@@ -455,6 +462,10 @@ function makeWorldMaterial(atlas) {
     uLightColor: { value: Array.from({ length: 4 }, () => new THREE.Color()) },
     uLightRange: { value: new Float32Array(4) },
     uLightStrength: { value: new Float32Array(4) },
+    uOcc: { value: null },
+    uOccOn: { value: 0 },
+    uOccOrigin: { value: new THREE.Vector3() },
+    uOccSize: { value: OCC_N },
   };
 
   const mat = new THREE.RawShaderMaterial({
@@ -493,7 +504,12 @@ void main() {
     fragmentShader: /* glsl */`
 precision highp float;
 precision highp sampler2DArray;
+precision highp sampler3D;
 uniform sampler2DArray uAtlas;
+uniform sampler3D uOcc;
+uniform vec3 uOccOrigin;
+uniform float uOccSize;
+uniform int uOccOn;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbColor;
@@ -524,6 +540,22 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+float traceShadow(vec3 from, vec3 toLight) {
+  if (uOccOn != 1) return 1.0;
+  vec3 dir = toLight;
+  float len = length(dir);
+  if (len < 0.001) return 1.0;
+  dir /= len;
+  for (int s = 1; s <= 12; s++) {
+    float t = len * (float(s) / 12.0);
+    vec3 sp = from + dir * t;
+    vec3 uv = (sp - uOccOrigin) / uOccSize;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || uv.z < 0.0 || uv.z > 1.0) break;
+    if (texture(uOcc, uv).r > 0.5) return 0.0;
+  }
+  return 1.0;
+}
+
 void main() {
   vec3 tex = texture(uAtlas, vec3(vUv, vLayer)).rgb;
   tex = pow(tex, vec3(2.2));
@@ -541,11 +573,13 @@ void main() {
     if (i >= uLightCount) break;
     vec3 toLight = uLightPos[i] - vWorld;
     float d = length(toLight);
-    float atten = clamp(1.0 - d / max(uLightRange[i], 0.001), 0.0, 1.0);
-    atten *= atten;
+    float norm = d / max(uLightRange[i], 0.001);
+    float atten = 1.0 / (1.0 + d * d * 0.18);
+    atten *= pow(clamp(1.0 - norm, 0.0, 1.0), 2.0);
     vec3 ldir = toLight / max(d, 0.0001);
     float ndl2 = max(dot(n, ldir), 0.0);
-    col += uLightColor[i] * atten * (0.20 + 0.80 * ndl2) * uLightStrength[i];
+    float sh = (i == 0) ? traceShadow(vWorld + n * 0.04, toLight) : 1.0;
+    col += uLightColor[i] * atten * (0.20 + 0.80 * ndl2) * uLightStrength[i] * sh;
   }
 
   float dist = distance(vWorld, cameraPosition);
@@ -819,6 +853,7 @@ function loop(now) {
   if (glowField) glowField.material.size = 2.35 + Math.sin(glowTime * 1.7) * 0.28;
 
   world.update(player.pos, 3);
+  updateOccupancy(dt);
   placeCooldown = Math.max(0, placeCooldown - dt);
   placeRepeatCooldown = Math.max(0, placeRepeatCooldown - dt);
   if (entered && !inputLocked && placeRepeatCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
@@ -943,6 +978,53 @@ function updateLights() {
   }
   applyLightUniforms(worldMat.uniforms, chosen);
   for (const mat of Object.values(waterMats || {})) applyLightUniforms(mat.uniforms, chosen);
+}
+
+function initOccupancy() {
+  if (occTexture || !worldMat) return;
+  const data = new Uint8Array(OCC_N * OCC_N * OCC_N);
+  occTexture = new THREE.Data3DTexture(data, OCC_N, OCC_N, OCC_N);
+  occTexture.format = THREE.RedFormat;
+  occTexture.type = THREE.UnsignedByteType;
+  occTexture.magFilter = THREE.NearestFilter;
+  occTexture.minFilter = THREE.NearestFilter;
+  occTexture.wrapS = THREE.ClampToEdgeWrapping;
+  occTexture.wrapT = THREE.ClampToEdgeWrapping;
+  occTexture.wrapR = THREE.ClampToEdgeWrapping;
+  occTexture.unpackAlignment = 1;
+  occTexture.needsUpdate = true;
+  worldMat.uniforms.uOcc.value = occTexture;
+  worldMat.uniforms.uOccSize.value = OCC_N;
+}
+
+function updateOccupancy(dt) {
+  if (!occTexture || !world || !player) return;
+  occTimer -= dt;
+  const p = player.pos;
+  const moved = Math.abs(p.x - occLast.x) > 0.4
+    || Math.abs(p.y - occLast.y) > 0.4
+    || Math.abs(p.z - occLast.z) > 0.4;
+  if (!occDirty && (!moved && occTimer > 0)) return;
+  occDirty = false;
+  occTimer = 0.12;
+  occLast.copy(p);
+  const half = OCC_N / 2;
+  const ox = Math.floor(p.x) - half;
+  const oy = Math.floor(p.y) - half;
+  const oz = Math.floor(p.z) - half;
+  occOrigin.set(ox, oy, oz);
+  const data = occTexture.image.data;
+  let i = 0;
+  for (let y = 0; y < OCC_N; y++) {
+    for (let z = 0; z < OCC_N; z++) {
+      for (let x = 0; x < OCC_N; x++) {
+        data[i++] = world.isSolid(ox + x, oy + y, oz + z) ? 255 : 0;
+      }
+    }
+  }
+  occTexture.needsUpdate = true;
+  worldMat.uniforms.uOccOrigin.value.copy(occOrigin);
+  worldMat.uniforms.uOccOn.value = 1;
 }
 
 function applyLighting(env) {
@@ -1071,6 +1153,7 @@ function breakBlock(t, id) {
   audio.dig((color[0] + color[1] + color[2]) / 3);
   rumble(0.45, 70);
   dirtySave = true;
+  occDirty = true;
 }
 
 function placementFor(hit) {
@@ -1122,6 +1205,7 @@ function placeBlock() {
   rumble(0.22, 45);
   placeCooldown = 0.16;
   dirtySave = true;
+  occDirty = true;
 }
 
 function blockIntersectsPlayer(bx, by, bz) {
