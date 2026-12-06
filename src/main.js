@@ -28,6 +28,8 @@ const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
+let clearFogSetting = true;
+try { clearFogSetting = localStorage.getItem('skyforge.clearfog') !== 'off'; } catch { /* ignore */ }
 let fovSetting = 74;
 try {
   const f = Number(localStorage.getItem('skyforge.fov'));
@@ -145,6 +147,12 @@ hud = new HUD({
     dirtySave = true;
     hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
   },
+  onClearFog: (on) => {
+    clearFogSetting = on;
+    try { localStorage.setItem('skyforge.clearfog', on ? 'on' : 'off'); } catch { /* ignore */ }
+    dirtySave = true;
+    hud.toast(on ? 'Clear view — fog removed' : 'Distance fog on', 1400);
+  },
   onFly: setFly,
   onRespawn: () => { player.respawn(); dirtySave = true; hud.toast('Back at spawn'); },
   onReset: resetWorld,
@@ -209,6 +217,7 @@ async function boot() {
     camera.fov = fovSetting;
     camera.updateProjectionMatrix();
     hud.setAutoStep(autoStepSetting);
+    hud.setClearFog(clearFogSetting);
     hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
@@ -542,16 +551,16 @@ function applyLighting(env) {
   u.uSunColor.value.copy(env.sunColor);
   u.uAmbColor.value.copy(env.ambColor);
   u.uFogColor.value.copy(env.fogColor);
-  u.uFogNear.value = env.fogNear;
-  u.uFogFar.value = env.fogFar;
+  u.uFogNear.value = clearFogSetting ? 1000000 : env.fogNear;
+  u.uFogFar.value = clearFogSetting ? 1000001 : env.fogFar;
   const w = waterMat?.uniforms;
   if (w) {
     w.uSunDir.value.copy(env.lightDir);
     w.uSunColor.value.copy(env.sunColor);
     w.uAmbColor.value.copy(env.ambColor);
     w.uFogColor.value.copy(env.fogColor);
-    w.uFogNear.value = env.fogNear;
-    w.uFogFar.value = env.fogFar;
+    w.uFogNear.value = clearFogSetting ? 1000000 : env.fogNear;
+    w.uFogFar.value = clearFogSetting ? 1000001 : env.fogFar;
   }
 }
 

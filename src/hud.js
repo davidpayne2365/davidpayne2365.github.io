@@ -16,6 +16,7 @@ export class HUD {
     this.menuOpen = false;
     this.coordsOn = false;
     this.autoStepOn = true;
+    this.clearFogOn = true;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -58,6 +59,7 @@ export class HUD {
       weatherSeg: document.getElementById('weatherSeg'),
       flyBtn: document.getElementById('flyBtn'),
       autoStepBtn: document.getElementById('autoStepBtn'),
+      clearFogBtn: document.getElementById('clearFogBtn'),
       coordsBtn: document.getElementById('coordsBtn'),
       fovRange: document.getElementById('fovRange'),
       fovValue: document.getElementById('fovValue'),
@@ -601,6 +603,11 @@ export class HUD {
       this.el.autoStepBtn.setAttribute('aria-pressed', String(this.autoStepOn));
       this.o.onAutoStep?.(this.autoStepOn);
     });
+    this.el.clearFogBtn.addEventListener('click', () => {
+      this.clearFogOn = !this.clearFogOn;
+      this.el.clearFogBtn.setAttribute('aria-pressed', String(this.clearFogOn));
+      this.o.onClearFog?.(this.clearFogOn);
+    });
     this.el.coordsBtn.addEventListener('click', () => {
       this.coordsOn = !this.coordsOn;
       this.el.coordsBtn.setAttribute('aria-pressed', String(this.coordsOn));
@@ -662,6 +669,11 @@ export class HUD {
   setAutoStep(on) {
     this.autoStepOn = on;
     this.el.autoStepBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  setClearFog(on) {
+    this.clearFogOn = on;
+    this.el.clearFogBtn.setAttribute('aria-pressed', String(on));
   }
 
   setCoords(on) {
