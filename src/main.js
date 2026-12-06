@@ -29,6 +29,7 @@ const saveKey = worldDef.saveKey;
 try { if (hasWorld(worldId)) localStorage.setItem('skyforge.world', worldId); } catch { /* ignore */ }              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
 const REACH = 10;                    // blocks (was 7) — place and mine a little further
+const PLACE_HOLD_INTERVAL = 0.28;    // seconds between repeated placements while held
 
 const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -49,6 +50,7 @@ let wakeLock = null;
 let padIndex = null, padPrev = [], padMining = false, prevLt = 0, padAnnounced = false;
 let placeHeldTouch = false, placeHeldMouse = false, placeHeldPad = false;
 let emptyPlaceToastAt = 0;
+let placeRepeatCooldown = 0;
 let lastWheel = 0, menuFocus = -1;
 const padInput = { forward: 0, strafe: 0, jump: false, sprint: false, sneak: false };
 
@@ -435,9 +437,10 @@ function loop(now) {
 
   world.update(player.pos, 3);
   placeCooldown = Math.max(0, placeCooldown - dt);
-  if (entered && !inputLocked && placeCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
+  placeRepeatCooldown = Math.max(0, placeRepeatCooldown - dt);
+  if (entered && !inputLocked && placeRepeatCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
     placeBlock();
-    if (placeCooldown <= 0) placeCooldown = 0.14;
+    placeRepeatCooldown = PLACE_HOLD_INTERVAL;
   }
   updateTarget(dt);
   updateParticles(dt);
