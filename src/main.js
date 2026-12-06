@@ -58,6 +58,9 @@ let mouseFallback = null;
 let lastJumpTap = 0;
 let wakeLock = null;
 let padIndex = null, padPrev = [], padMining = false, prevLt = 0, padAnnounced = false;
+const padDebugOn = /(?:\?|&)paddebug(?:=|&|$)/.test(location.search);
+const padDebugEl = padDebugOn ? document.getElementById('padDebug') : null;
+if (padDebugEl) padDebugEl.classList.remove('hidden');
 let placeHeldTouch = false, placeHeldMouse = false, placeHeldPad = false;
 let emptyPlaceToastAt = 0;
 let placeRepeatCooldown = 0;
@@ -151,7 +154,7 @@ hud = new HUD({
     clearFogSetting = on;
     try { localStorage.setItem('skyforge.clearfog', on ? 'on' : 'off'); } catch { /* ignore */ }
     dirtySave = true;
-    hud.toast(on ? 'Clear view — fog removed' : 'Distance fog on', 1400);
+    hud.toast(on ? 'Clear view — fog removed in Valley and Flatlands' : 'Distance fog on — Valley and Flatlands', 1600);
   },
   onFly: setFly,
   onRespawn: () => { player.respawn(); dirtySave = true; hud.toast('Back at spawn'); },
@@ -759,6 +762,7 @@ function pollGamepad(dt) {
     padInput.sprint = false; padInput.sneak = false;
     padMining = false; prevLt = 0; padPrev = [];
     placeHeldPad = false;
+    if (padDebugEl) padDebugEl.textContent = 'No gamepad detected — pair a controller and press a button.';
     return;
   }
   const buttons = gp.buttons.map((b) => !!b.pressed || (b.value || 0) > 0.5);
@@ -772,10 +776,14 @@ function pollGamepad(dt) {
   const axisTriggers = gp.mapping !== 'standard' || gp.buttons.length < 8;
   const lt = Math.max(rawLt, axisTriggers ? gp.axes[5] || 0 : 0);
   const rt = Math.max(rawRt, axisTriggers ? gp.axes[4] || 0 : 0);
+  if (padDebugEl) {
+    const pressed = buttons.map((v, i) => v ? i : null).filter((v) => v !== null);
+    padDebugEl.textContent = `${gp.id}\nmapping: ${gp.mapping || 'non-standard'} · buttons: ${gp.buttons.length}\npressed: [${pressed.join(', ')}] · axes: [${gp.axes.map((a) => a.toFixed(2)).join(', ')}]`;
+  }
 
   if (!padAnnounced) {
     padAnnounced = true;
-    hud.toast('Xbox controller connected · A jump · RT mine · B/LT place · X palette · Y fly', 4500);
+    hud.toast('Controller connected · LB/RB hotbar · RT mine · LT place · X palette · Y fly', 4500);
   }
 
   if (!entered) {
@@ -805,8 +813,12 @@ function pollGamepad(dt) {
     if (edge(2) || edge(1) || edge(9) || edge(8)) {
       hud.setPanelOpen(false);
     } else if (edge(4)) {
-      hud.panelCategory(-1);
+      cycleHotbar(-1);
     } else if (edge(5)) {
+      cycleHotbar(1);
+    } else if (edge(6)) {
+      hud.panelCategory(-1);
+    } else if (edge(7)) {
       hud.panelCategory(1);
     } else if (edge(12)) {
       hud.movePanelFocus(0, -1);
@@ -853,8 +865,8 @@ function pollGamepad(dt) {
   if (!inputLocked) player.lookStick(rx, ry, dt);
 
   if (edge(3)) setFly(!player.flying);
-  if (edge(4) || edge(14)) cycleHotbar(-1);
-  if (edge(5) || edge(15)) cycleHotbar(1);
+  if (edge(4) || edge(14) || edge(10)) cycleHotbar(-1);
+  if (edge(5) || edge(15) || edge(11)) cycleHotbar(1);
   placeHeldPad = !!buttons[1] || lt > 0.3;
   if (edge(1) || (lt > 0.3 && prevLt <= 0.3)) placeBlock();
   padMining = rt > 0.3;
