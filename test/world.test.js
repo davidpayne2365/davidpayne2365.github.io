@@ -273,6 +273,9 @@ assert.ok(torch && torch.light, 'torch emits light');
 const lightWorld = new World(scene, material, 0);
 lightWorld.setBlock(3, 20, 3, torch.id);
 assert.equal(lightWorld.lightBlocks.size, 1, 'torch registered as a light');
+lightWorld.recomputeBlockLight();
+assert.ok(lightWorld.blockLightAt(3, 20, 3) > 0.8, 'torch cell is bright');
+assert.ok(lightWorld.blockLightAt(8, 20, 3) > 0.05, 'torch light spreads');
 lightWorld.setBlock(3, 20, 3, 0);
 assert.equal(lightWorld.lightBlocks.size, 0, 'torch light removed with block');
 

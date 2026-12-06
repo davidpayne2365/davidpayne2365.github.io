@@ -46,6 +46,8 @@ export class World {
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
     this.lightBlocks = new Map();  // "x,y,z" -> { x, y, z, id }
+    this.blockLight = new Map();    // "x,y,z" -> 0..15 baked block light
+    this.lightDirty = true;
     this.dirty = new Set();
     this.queue = [];
     this.currentChunk = null;
@@ -82,6 +84,7 @@ export class World {
           if (BLOCKS[id]?.light) {
             const wx = cx * CHUNK + x, wz = cz * CHUNK + z;
             this.lightBlocks.set(wx + ',' + y + ',' + wz, { x: wx, y, z: wz, id });
+            this.lightDirty = true;
           }
         }
       }
@@ -113,9 +116,11 @@ export class World {
     if (!ch) ch = this.createChunk(cx, cz);
     const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
     const idx = lx + lz * CHUNK + y * CS2;
-    if (ch.data[idx] === id) return false;
+    const oldId = ch.data[idx];
+    if (oldId === id) return false;
     ch.data[idx] = id;
     this.updateLightBlock(x, y, z, id);
+    if (BLOCKS[oldId]?.light || BLOCKS[id]?.light || this.nearLight(x, y, z)) this.lightDirty = true;
     ch.dirty = true;
     this.dirty.add(key);
     this.blockChanges++;
@@ -138,6 +143,52 @@ export class World {
     const key = x + ',' + y + ',' + z;
     if (BLOCKS[id]?.light) this.lightBlocks.set(key, { x, y, z, id });
     else this.lightBlocks.delete(key);
+  }
+
+  nearLight(x, y, z) {
+    for (const light of this.lightBlocks.values()) {
+      if (Math.abs(light.x - x) <= 15 && Math.abs(light.y - y) <= 15 && Math.abs(light.z - z) <= 15) return true;
+    }
+    return false;
+  }
+
+  blockLightAt(x, y, z) {
+    return (this.blockLight.get(x + ',' + y + ',' + z) || 0) / 15;
+  }
+
+  recomputeBlockLight() {
+    const old = this.blockLight;
+    const next = new Map();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (const src of this.lightBlocks.values()) {
+      const level = BLOCKS[src.id]?.lightLevel ?? 14;
+      if (level <= 0) continue;
+      const start = src.x + ',' + src.y + ',' + src.z;
+      if ((next.get(start) || 0) >= level) continue;
+      next.set(start, level);
+      const queue = [[src.x, src.y, src.z, level]];
+      while (queue.length) {
+        const [x, y, z, l] = queue.pop();
+        if (l <= 1) continue;
+        for (const [dx, dy, dz] of dirs) {
+          const nx = x + dx, ny = y + dy, nz = z + dz;
+          if (ny < 0 || ny >= HEIGHT) continue;
+          if (this.isSolid(nx, ny, nz)) continue;
+          const nl = l - 1;
+          const key = nx + ',' + ny + ',' + nz;
+          if ((next.get(key) || 0) >= nl) continue;
+          next.set(key, nl);
+          queue.push([nx, ny, nz, nl]);
+        }
+      }
+    }
+    const affected = new Set([...old.keys(), ...next.keys()]);
+    for (const key of affected) {
+      const [x,, z] = key.split(',').map(Number);
+      this.markDirty(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
+    }
+    this.blockLight = next;
+    this.lightDirty = false;
   }
 
   markDirty(cx, cz) {
@@ -173,8 +224,10 @@ export class World {
       const base = this.generator ? this.generator.blockAt(x, y, z) : defaultId(y);
       if (id === base) edits.delete(idx); else edits.set(idx, id);
       const ch = this.chunks.get(key);
+      const oldId = ch ? ch.data[idx] : null;
       if (ch) ch.data[idx] = id;
       this.updateLightBlock(x, y, z, id);
+      if (oldId !== null && (BLOCKS[oldId]?.light || BLOCKS[id]?.light || this.nearLight(x, y, z))) this.lightDirty = true;
     }
   }
 
@@ -190,7 +243,7 @@ export class World {
   geometryFor(ch) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], glowColors = [], indices = [];
+    const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], glowColors = [], blockLights = [], indices = [];
     let vcount = 0;
 
     // Only full cubes hide neighbouring cube faces. Decorative shapes must
@@ -236,6 +289,7 @@ export class World {
                   aos.push(AO_LEVELS[3]);
                   glows.push(glowV);
                   glowColors.push(glowColor[0], glowColor[1], glowColor[2]);
+                  blockLights.push(this.blockLightAt(wx, y, wz));
                 }
                 indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
                 vcount += 4;
@@ -276,6 +330,16 @@ export class World {
               aos.push(AO_LEVELS[ao[k]]);
               glows.push(glow);
               glowColors.push(glowColor[0], glowColor[1], glowColor[2]);
+              const du = vert[uAxis] * 2 - 1;
+              const dv = vert[vAxis] * 2 - 1;
+              const ux = uAxis === 0 ? du : 0, uy = uAxis === 1 ? du : 0, uz = uAxis === 2 ? du : 0;
+              const vx = vAxis === 0 ? dv : 0, vy = vAxis === 1 ? dv : 0, vz = vAxis === 2 ? dv : 0;
+              blockLights.push((
+                this.blockLightAt(bx + ux, by + uy, bz + uz)
+                + this.blockLightAt(bx + vx, by + vy, bz + vz)
+                + this.blockLightAt(bx + ux + vx, by + uy + vy, bz + uz + vz)
+                + this.blockLightAt(bx, by, bz)
+              ) / 4);
             }
 
             // Flip the quad diagonal on strong AO gradients to avoid seams.
@@ -300,6 +364,7 @@ export class World {
     g.setAttribute('ao', new THREE.Float32BufferAttribute(aos, 1));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(glows, 1));
     g.setAttribute('glowColor', new THREE.Float32BufferAttribute(glowColors, 3));
+    g.setAttribute('blockLight', new THREE.Float32BufferAttribute(blockLights, 1));
     g.setIndex(indices);
     g.computeBoundingSphere();
     return g;
@@ -422,15 +487,19 @@ export class World {
         ch.waterMesh = null;
         ch.built = false;
         ch.queued = false;
+        let removedLight = false;
         for (const [lk, light] of this.lightBlocks) {
           if (Math.floor(light.x / CHUNK) === ch.cx && Math.floor(light.z / CHUNK) === ch.cz) {
             this.lightBlocks.delete(lk);
+            removedLight = true;
           }
         }
+        if (removedLight) this.lightDirty = true;
         if (d > r + 5 && !this.editsByChunk.has(key)) this.chunks.delete(key);
       }
     }
     this.queue = this.queue.filter((ch) => this.chunks.get(KEY(ch.cx, ch.cz)) === ch && !ch.built);
+    if (this.lightDirty) this.recomputeBlockLight();
   }
 
   update(pos, budget = 3) {

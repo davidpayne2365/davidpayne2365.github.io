@@ -483,6 +483,7 @@ in float layer;
 in float ao;
 in float glow;
 in vec3 glowColor;
+in float blockLight;
 out vec2 vUv;
 out float vLayer;
 out vec3 vNormal;
@@ -490,6 +491,7 @@ out vec3 vWorld;
 out float vAo;
 out float vGlow;
 out vec3 vGlowColor;
+out float vBlockLight;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
@@ -499,6 +501,7 @@ void main() {
   vAo = ao;
   vGlow = glow;
   vGlowColor = glowColor;
+  vBlockLight = blockLight;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: /* glsl */`
@@ -531,6 +534,7 @@ in vec3 vWorld;
 in float vAo;
 in float vGlow;
 in vec3 vGlowColor;
+in float vBlockLight;
 out vec4 fragColor;
 
 vec3 aces(vec3 x) {
@@ -568,6 +572,9 @@ void main() {
   vec3 col = tex * light * vAo;
   float pulse = 0.82 + 0.18 * sin(uTime * 2.0 + vWorld.x * 0.45 + vWorld.z * 0.55);
   col += vGlowColor * vGlow * pulse;
+
+  float blockFlicker = 0.92 + 0.08 * sin(uTime * 10.0 + vWorld.x * 0.75 + vWorld.z * 0.95);
+  col += vec3(1.0, 0.57, 0.28) * pow(vBlockLight, 1.7) * 1.25 * blockFlicker;
 
   for (int i = 0; i < 4; i++) {
     if (i >= uLightCount) break;
@@ -935,26 +942,6 @@ function updateLights() {
     lights.push({
       x: heldLightPos.x, y: heldLightPos.y, z: heldLightPos.z,
       color: [1.0, 0.55, 0.18], range: 10, strength: 1.25, d2: 0, key: 'torch',
-    });
-  }
-  for (const light of world.lightBlocks.values()) {
-    const def = BLOCKS[light.id];
-    if (!def?.light) continue;
-    const dx = light.x + 0.5 - player.pos.x;
-    const dy = light.y + 0.5 - (player.pos.y + 1.0);
-    const dz = light.z + 0.5 - player.pos.z;
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 > 30 * 30) continue;
-    const height = def.key === 'torch' ? 0.82
-      : def.key === 'campfire' ? 0.38
-      : def.key === 'lantern' ? 0.45
-      : 0.55;
-    lights.push({
-      x: light.x + 0.5, y: light.y + height, z: light.z + 0.5,
-      color: def.lightColor || [1.0, 0.55, 0.2],
-      range: def.lightRange || 7,
-      strength: def.lightStrength || 0.8,
-      d2, key: def.key,
     });
   }
   lights.sort((a, b) => a.d2 - b.d2);
