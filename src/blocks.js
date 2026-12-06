@@ -135,8 +135,8 @@ export const BLOCKS = [
   { id: 53, key: 'lamp', name: 'Glow Lamp', icon: 'blue_metal_plate', hardness: BREAK_TIME, layers: [BLUE_METAL_LAYER, BLUE_METAL_LAYER, BLUE_METAL_LAYER], color: '#8fe8ff', solid: true, palette: true, category: 'Crystal', glow: 2.2 },
 
   // Objects: hand-built shapes rather than full cubes.
-  { id: 54, key: 'door', name: 'Oak Door', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'door' },
-  { id: 55, key: 'door_open', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: true, category: 'Objects', shape: 'doorOpen' },
+  { id: 54, key: 'door', name: 'Oak Door', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'doorLower' },
+  { id: 55, key: 'door_open', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: true, category: 'Objects', shape: 'doorOpenLower' },
   { id: 56, key: 'fence', name: 'Oak Fence', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: true, palette: true, category: 'Objects', shape: 'fence' },
   { id: 57, key: 'window', name: 'White Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: true, category: 'Objects', shape: 'window' },
   { id: 58, key: 'arch', name: 'Stone Arch', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [MOSSY_STONE_LAYER, MOSSY_STONE_LAYER, MOSSY_STONE_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#797b68', solid: false, palette: true, category: 'Objects', shape: 'arch' },
@@ -151,12 +151,16 @@ export const BLOCKS = [
   { id: 67, key: 'ladder', name: 'Wooden Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'ladder' },
   { id: 68, key: 'rug', name: 'Patterned Rug', icon: 'checkered_pavement_tiles', hardness: BREAK_TIME, layers: [CHECKERED_LAYER, CHECKERED_LAYER, CHECKERED_LAYER], accentLayer: TERRACOTTA_LAYER, trimLayer: WHITE_BRICK_LAYER, color: '#b06a54', solid: false, palette: true, category: 'Objects', shape: 'rug' },
   { id: 69, key: 'campfire', name: 'Campfire', icon: 'rock_01', hardness: BREAK_TIME, layers: [TEX.STONE, TEX.STONE, TEX.STONE], accentLayer: DARK_WOOD_LAYER, trimLayer: TEX.GRAVEL, glowLayer: CRYSTAL_LAYER, glow: 2.6, color: '#d79248', solid: false, palette: true, category: 'Objects', shape: 'campfire' },
+
+  // Upper halves are placed together with their door and are not palette entries.
+  { id: 70, key: 'door_upper', name: 'Oak Door', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: true, palette: false, category: 'Objects', shape: 'doorUpper', upper: true, lowerId: 54 },
+  { id: 71, key: 'door_open_upper', name: 'Open Oak Door', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#8a6237', solid: false, palette: false, category: 'Objects', shape: 'doorOpenUpper', upper: true, lowerId: 55 },
 ];
 
 // Furniture and doors can face four ways. Rotated variants share the same
 // palette entry but carry a rot value used by the shape mesher and by
 // placement (which picks the variant nearest the player's facing).
-for (const baseId of [54, 55, 59, 60, 62, 67]) {
+for (const baseId of [54, 55, 70, 71, 59, 60, 62, 67]) {
   const base = BLOCKS[baseId];
   base.variants = [baseId];
   for (let rot = 1; rot < 4; rot++) {
@@ -171,6 +175,18 @@ for (const baseId of [54, 55, 59, 60, 62, 67]) {
     };
     BLOCKS.push(variant);
     base.variants.push(variant.id);
+  }
+}
+
+// Link each door half to the matching upper/lower half and facing variant.
+for (const [lowId, upId] of [[54, 70], [55, 71]]) {
+  BLOCKS[lowId].upperId = upId;
+  BLOCKS[upId].lowerId = lowId;
+  for (let rot = 0; rot < 4; rot++) {
+    const low = BLOCKS[BLOCKS[lowId].variants[rot]];
+    const up = BLOCKS[BLOCKS[upId].variants[rot]];
+    low.upperVariant = up.id;
+    up.lowerVariant = low.id;
   }
 }
 

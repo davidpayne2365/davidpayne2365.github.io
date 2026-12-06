@@ -202,12 +202,17 @@ for (const b of BLOCKS) assert.equal(BLOCKS[b.id], b, 'block id matches array in
 const shaped = BLOCKS.filter((b) => b.shape && b.palette);
 assert.equal(shaped.length, 16, 'sixteen non-cube objects');
 assert.equal(BLOCKS[54].variants.length, 4, 'door has four facing variants');
+assert.equal(BLOCKS[54].upperId, 70, 'door has an upper half');
+assert.equal(BLOCKS[70].lowerId, 54, 'door upper links back to its lower half');
+assert.equal(BLOCKS[54].upperVariant, 70, 'front-facing door half pair');
 const shapeWorld = new World(scene, material, 0);
 let shapeIndex = 0;
 for (const b of shaped) {
   shapeWorld.setBlock(2 + (shapeIndex % 10), 20 + Math.floor(shapeIndex / 10) * 2, 2, b.id);
   shapeIndex++;
 }
+shapeWorld.setBlock(2, 21, 2, 70);
+shapeWorld.setBlock(3, 21, 2, 71);
 const shapeGeo = shapeWorld.geometryFor(shapeWorld.chunks.get('0,0'));
 assert.ok(shapeGeo && shapeGeo.index.count > 0, 'shaped geometry builds');
 const shapeLayers = shapeGeo.getAttribute('layer');
@@ -226,6 +231,8 @@ assert.ok(rotatedGeo && rotatedGeo.index.count > 0, 'rotated door geometry build
 assert.equal(shapeWorld.isSolid(2, 20, 2), true, 'closed door is solid');
 assert.equal(shapeWorld.isSolid(3, 20, 2), false, 'open door is walk-through');
 assert.equal(shapeWorld.isSolid(4, 20, 2), true, 'fence is solid');
+assert.equal(shapeWorld.isSolid(2, 21, 2), true, 'closed door upper half is solid');
+assert.equal(shapeWorld.isSolid(3, 21, 2), false, 'open door upper half is walk-through');
 
 console.log('· valley world');
 assert.equal(HOTBAR.length, 10, 'ten hotbar slots');

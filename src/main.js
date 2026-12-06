@@ -3,6 +3,7 @@ import * as THREE from '../public/vendor/three.module.js';
 import { BLOCKS, PALETTE } from './blocks.js';
 import { buildBlockTextures } from './textures.js';
 import { World, HEIGHT } from './world.js';
+import { emitShape } from './shapes.js';
 import { Player } from './player.js';
 import { Sky } from './sky.js';
 import { Weather } from './weather.js';
@@ -209,6 +210,7 @@ async function boot() {
     });
     window.__blockColors = colors;
     worldMat = makeWorldMaterial(texture);
+    hud.setBlockIcons(buildShapeIcons());
 
     hud.setProgress(0.33, 'Bringing in the sky…');
     sky = new Sky(scene);
@@ -276,6 +278,94 @@ async function boot() {
     console.error(err);
     hud?.showError('Could not start the world. ' + (err?.message || ''));
   }
+}
+
+/* ───────────────────────── palette thumbnails ───────────────────────── */
+// Draw an isometric preview of each shaped object for the palette. The
+// silhouette and colours come from the same boxes the world mesher uses.
+function buildShapeIcons() {
+  const shapeBlocks = PALETTE.filter((b) => b.shape);
+  if (!shapeBlocks.length) return {};
+  const icons = {};
+  const colors = window.__blockColors || [];
+  const SIZE = 160;
+  const PAD = 16;
+
+  const project = (x, y, z, cx, cy, scale) => {
+    const sx = (x - z) * 0.88;
+    const sy = (x + z) * 0.46 - y;
+    return [cx + sx * scale, cy + sy * scale];
+  };
+
+  const boxesFor = (block, yOff = 0) => {
+    const boxes = [];
+    emitShape(block, (x0, y0, z0, x1, y1, z1, layer, glow = 0) => {
+      boxes.push({ x0, y0: y0 + yOff, z0, x1, y1: y1 + yOff, z1, layer, glow });
+    });
+    return boxes;
+  };
+
+  for (const block of shapeBlocks) {
+    const boxes = boxesFor(block);
+    if (block.upperVariant) boxes.push(...boxesFor(BLOCKS[block.upperVariant], 1));
+    if (!boxes.length) continue;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const b of boxes) {
+      for (const x of [b.x0, b.x1]) {
+        for (const y of [b.y0, b.y1]) {
+          for (const z of [b.z0, b.z1]) {
+            const [px, py] = project(x, y, z, 0, 0, 1);
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
+        }
+      }
+    }
+    const w = maxX - minX;
+    const h = maxY - minY;
+    const scale = Math.min((SIZE - PAD * 2) / Math.max(w, 0.01), (SIZE - PAD * 2) / Math.max(h, 0.01));
+    const cx = SIZE / 2 - ((minX + maxX) / 2) * scale;
+    const cy = SIZE / 2 - ((minY + maxY) / 2) * scale;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(5, 10, 14, 0.22)';
+
+    boxes.sort((a, b) => (a.x0 + a.x1 + a.z0 + a.z1 + (a.y0 + a.y1) * 0.7)
+      - (b.x0 + b.x1 + b.z0 + b.z1 + (b.y0 + b.y1) * 0.7));
+
+    for (const b of boxes) {
+      const base = colors[b.layer] || [0.58, 0.58, 0.55];
+      const lit = b.glow ? Math.min(0.7, b.glow * 0.22) : 0;
+      const face = (pts, shade) => {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const [sx, sy] = project(pts[i][0], pts[i][1], pts[i][2], cx, cy, scale);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        const r = Math.min(255, Math.round((base[0] * shade + lit + 0.06) * 255));
+        const g = Math.min(255, Math.round((base[1] * shade + lit + 0.06) * 255));
+        const bl = Math.min(255, Math.round((base[2] * shade + lit + 0.06) * 255));
+        ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+        ctx.fill();
+        ctx.stroke();
+      };
+      face([[b.x0, b.y0, b.z1], [b.x1, b.y0, b.z1], [b.x1, b.y1, b.z1], [b.x0, b.y1, b.z1]], 0.74);
+      face([[b.x1, b.y0, b.z1], [b.x1, b.y0, b.z0], [b.x1, b.y1, b.z0], [b.x1, b.y1, b.z1]], 0.6);
+      face([[b.x0, b.y1, b.z1], [b.x1, b.y1, b.z1], [b.x1, b.y1, b.z0], [b.x0, b.y1, b.z0]], 1.12);
+    }
+    icons[block.id] = canvas.toDataURL('image/png');
+  }
+  return icons;
 }
 
 /* ───────────────────────── world material ───────────────────────── */
@@ -641,7 +731,11 @@ function updateTarget(dt) {
 function breakBlock(t, id) {
   const block = BLOCKS[id];
   if (!block || block.breakable === false) return;
+  const above = block.upperVariant ? world.getBlock(t.x, t.y + 1, t.z) : 0;
+  const below = block.lowerVariant ? world.getBlock(t.x, t.y - 1, t.z) : 0;
   if (!world.setBlock(t.x, t.y, t.z, 0)) return;
+  if (above === block.upperVariant) world.setBlock(t.x, t.y + 1, t.z, 0);
+  if (below === block.lowerVariant) world.setBlock(t.x, t.y - 1, t.z, 0);
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(t.x + 0.5, t.y + 0.5, t.z + 0.5, color, 14, 1);
   audio.dig((color[0] + color[1] + color[2]) / 3);
@@ -667,9 +761,19 @@ function placeBlock() {
   const placeId = block.variants
     ? block.variants[Math.round(player.yaw / (Math.PI / 2)) & 3]
     : block.id;
-  if (BLOCKS[placeId].solid !== false && blockIntersectsPlayer(x, y, z)) return;
+  const placeDef = BLOCKS[placeId];
+  const upperId = placeDef.upperVariant;
+  if (upperId) {
+    if (y + 1 >= HEIGHT || world.getBlock(x, y + 1, z)) return;
+    if (BLOCKS[upperId].solid !== false && blockIntersectsPlayer(x, y + 1, z)) return;
+  }
+  if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
 
   if (!world.setBlock(x, y, z, placeId)) return;
+  if (upperId && !world.setBlock(x, y + 1, z, upperId)) {
+    world.setBlock(x, y, z, 0);
+    return;
+  }
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);
   audio.place();

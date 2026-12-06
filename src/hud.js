@@ -12,6 +12,7 @@ export class HUD {
     this.slots = [];
     this.loadout = HOTBAR.map((b) => b.id);
     this.inv = {};
+    this.blockIcons = {};
     this.selected = 0;
     this.menuOpen = false;
     this.coordsOn = false;
@@ -156,7 +157,8 @@ export class HUD {
       const img = slot.querySelector('.icon');
       const count = slot.querySelector('.count');
       if (block) {
-        if (img.getAttribute('src') !== iconUrl(block.icon)) img.src = iconUrl(block.icon);
+        const src = this.iconFor(block);
+        if (img.getAttribute('src') !== src) img.src = src;
         img.classList.remove('hidden');
         count.textContent = '∞';
         slot.title = block.name;
@@ -225,7 +227,7 @@ export class HUD {
       tile.dataset.block = String(block.id);
       tile.title = block.name;
       tile.innerHTML = `
-        <img src="${iconUrl(block.icon)}" alt="" draggable="false" decoding="async">
+        <img src="${this.iconFor(block)}" alt="" draggable="false" decoding="async">
         <span class="bp-name">${block.name}</span>
         <span class="bp-count">0</span>`;
       tile.addEventListener('pointerdown', (e) => this.startPress(e, {
@@ -319,7 +321,7 @@ export class HUD {
         const block = BLOCKS[p.payload.id];
         this.ghost = document.createElement('div');
         this.ghost.className = 'drag-ghost';
-        this.ghost.innerHTML = `<img src="${iconUrl(block.icon)}" alt="">`;
+        this.ghost.innerHTML = `<img src="${this.iconFor(block)}" alt="">`;
         document.body.appendChild(this.ghost);
       }
       if (this.ghost) {
@@ -661,6 +663,16 @@ export class HUD {
     this.el.flyBtn.setAttribute('aria-pressed', String(on));
     this.el.downBtn.classList.toggle('hidden', !on);
     if (!on) this.input.sneak = false;
+  }
+
+  iconFor(block) {
+    return this.blockIcons?.[block.id] || iconUrl(block.icon);
+  }
+
+  setBlockIcons(icons) {
+    this.blockIcons = icons || {};
+    this.renderHotbar();
+    if (this.el.blockGrid) this.renderPanel();
   }
 
   setFov(v) {
