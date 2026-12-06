@@ -51,6 +51,9 @@
       <span id="weatherLabel">Clear</span>
     </div>
     <div class="top-actions">
+      <button id="blocksBtn" class="iconbtn" type="button" aria-label="Block texture palette">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
       <button id="soundBtn" class="iconbtn" type="button" aria-label="Toggle sound">
         <svg viewBox="0 0 24 24" class="ico-sound"><path d="M4 9v6h3l4 3.5v-13L7 9H4z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M17.5 6a8.5 8.5 0 0 1 0 12"/></svg>
       </button>
@@ -75,6 +78,20 @@
 
   <div class="bottom-center">
     <div id="hotbar" class="hotbar" role="toolbar" aria-label="Hotbar"></div>
+  </div>
+
+  <div id="blockPanel" class="block-panel hidden" aria-label="Block texture palette">
+    <header class="bp-head">
+      <div>
+        <h3>Block textures</h3>
+        <p>Drag onto a hotbar slot · drag a hotbar block here to remove</p>
+      </div>
+      <button id="closeBlockPanel" class="iconbtn" type="button" aria-label="Close block palette">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="blockCats" class="block-cats"></div>
+    <div id="blockGrid" class="block-grid"></div>
   </div>
 
   <div class="bottom-right">

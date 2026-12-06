@@ -1,5 +1,5 @@
 // HUD: hotbar, touch joystick, action buttons, status pill, toasts and menu.
-import { HOTBAR } from './blocks.js';
+import { HOTBAR, PALETTE, BLOCKS } from './blocks.js';
 import { iconUrl } from './textures.js';
 
 const WEATHER_ICON = { clear: '☀', rain: '☂', storm: '⚡', snow: '❄' };
@@ -10,12 +10,18 @@ export class HUD {
     this.o = opts;
     this.input = { forward: 0, strafe: 0, jump: false, sprint: false, sneak: false };
     this.slots = [];
+    this.loadout = HOTBAR.map((b) => b.id);
+    this.inv = {};
     this.selected = 0;
     this.menuOpen = false;
     this.coordsOn = false;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
+    this.panelOpen = false;
+    this.bpCategory = null;
+    this.dragPress = null;
+    this.ghost = null;
     this._resetTimer = 0;
     this._statusClock = 0;
     this._lastCoords = '';
@@ -36,6 +42,11 @@ export class HUD {
       coords: document.getElementById('coords'),
       menu: document.getElementById('menu'),
       menuBtn: document.getElementById('menuBtn'),
+      blocksBtn: document.getElementById('blocksBtn'),
+      blockPanel: document.getElementById('blockPanel'),
+      blockCats: document.getElementById('blockCats'),
+      blockGrid: document.getElementById('blockGrid'),
+      closeBlockPanel: document.getElementById('closeBlockPanel'),
       closeMenu: document.getElementById('closeMenu'),
       soundBtn: document.getElementById('soundBtn'),
       soundBtn2: document.getElementById('soundBtn2'),
@@ -59,10 +70,13 @@ export class HUD {
     };
 
     this.buildHotbar();
+    this.buildBlockPanel();
+    this.bindDrag();
     this.bindHotbarKeys();
     this.bindJoystick();
     this.bindActions();
     this.bindMenu();
+    this.bindBlockPanel();
     this.bindLoading();
   }
 
@@ -99,23 +113,55 @@ export class HUD {
 
   /* ───────── hotbar ───────── */
   buildHotbar() {
-    HOTBAR.forEach((block, i) => {
+    for (let i = 0; i < 10; i++) {
       const slot = document.createElement('button');
       slot.type = 'button';
       slot.className = 'slot';
       slot.dataset.index = String(i);
-      slot.title = block.name;
-      slot.setAttribute('aria-label', `${block.name}, slot ${i + 1}`);
       slot.innerHTML = `
-        <img class="icon" src="${iconUrl(block.icon)}" alt="" draggable="false" decoding="async">
+        <img class="icon hidden" alt="" draggable="false" decoding="async">
         <span class="num">${i + 1}</span>
-        <span class="count">0</span>`;
-      slot.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.o.onSelect?.(i);
-      });
+        <span class="count"></span>`;
+      slot.addEventListener('pointerdown', (e) => this.startPress(e, {
+        type: 'hotbar', slot: i, id: this.loadout[i],
+      }, () => this.o.onSelect?.(i)));
       this.el.hotbar.appendChild(slot);
       this.slots.push(slot);
+    }
+    this.renderHotbar();
+  }
+
+  setHotbar(loadout) {
+    const valid = new Set(PALETTE.map((b) => b.id));
+    const next = Array.isArray(loadout)
+      ? loadout.slice(0, 10).map((id) => (valid.has(Number(id)) ? Number(id) : 0))
+      : [];
+    while (next.length < 10) next.push(0);
+    this.loadout = next;
+    this.renderHotbar();
+  }
+
+  renderHotbar() {
+    this.slots.forEach((slot, i) => {
+      const id = this.loadout[i] || 0;
+      const block = BLOCKS[id];
+      const img = slot.querySelector('.icon');
+      const count = slot.querySelector('.count');
+      if (block) {
+        if (img.getAttribute('src') !== iconUrl(block.icon)) img.src = iconUrl(block.icon);
+        img.classList.remove('hidden');
+        count.textContent = this.inv?.[id] > 999 ? '999+' : String(this.inv?.[id] ?? 0);
+        slot.title = block.name;
+        slot.setAttribute('aria-label', `${block.name}, slot ${i + 1}`);
+      } else {
+        img.classList.add('hidden');
+        img.removeAttribute('src');
+        count.textContent = '';
+        slot.title = 'Empty slot — drag a block here';
+        slot.setAttribute('aria-label', `Empty slot ${i + 1}`);
+      }
+      slot.classList.toggle('empty', !block);
+      slot.classList.toggle('selected', i === this.selected);
     });
   }
 
@@ -128,17 +174,177 @@ export class HUD {
 
   setInventory(inv) {
     this.inv = inv;
-    HOTBAR.forEach((block, i) => {
-      const count = inv[block.id] ?? 0;
-      const slot = this.slots[i];
-      slot.querySelector('.count').textContent = count > 999 ? '999+' : String(count);
-      slot.classList.toggle('empty', count <= 0);
-    });
+    this.renderHotbar();
+    this.renderPanelCounts();
   }
 
   setSelected(i) {
     this.selected = i;
     this.slots.forEach((slot, n) => slot.classList.toggle('selected', n === i));
+  }
+
+  /* ───────── block palette ───────── */
+  buildBlockPanel() {
+    const order = ['Ground', 'Stone', 'Wood', 'Brick', 'Roof', 'Metal', 'Decor'];
+    const cats = [...new Set(PALETTE.map((b) => b.category))];
+    cats.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    this.bpCategories = cats;
+    this.bpCategory = cats[0];
+    cats.forEach((cat) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bp-cat';
+      b.dataset.cat = cat;
+      b.textContent = cat;
+      b.addEventListener('click', () => {
+        this.bpCategory = cat;
+        this.el.blockCats.querySelectorAll('.bp-cat').forEach((x) => x.classList.toggle('on', x.dataset.cat === cat));
+        this.renderPanel();
+      });
+      this.el.blockCats.appendChild(b);
+    });
+    this.renderPanel();
+  }
+
+  renderPanel() {
+    if (!this.el.blockGrid) return;
+    this.el.blockGrid.innerHTML = '';
+    for (const block of PALETTE) {
+      if (block.category !== this.bpCategory) continue;
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'bp-item';
+      tile.dataset.block = String(block.id);
+      tile.title = block.name;
+      tile.innerHTML = `
+        <img src="${iconUrl(block.icon)}" alt="" draggable="false" decoding="async">
+        <span class="bp-name">${block.name}</span>
+        <span class="bp-count">0</span>`;
+      tile.addEventListener('pointerdown', (e) => this.startPress(e, {
+        type: 'panel', id: block.id,
+      }, () => this.assignToSelected(block.id)));
+      this.el.blockGrid.appendChild(tile);
+    }
+    this.renderPanelCounts();
+  }
+
+  renderPanelCounts() {
+    if (!this.el.blockGrid) return;
+    this.el.blockGrid.querySelectorAll('.bp-item').forEach((tile) => {
+      const id = Number(tile.dataset.block);
+      const n = this.inv?.[id] ?? 0;
+      tile.querySelector('.bp-count').textContent = n > 999 ? '999+' : String(n);
+      tile.classList.toggle('empty', n <= 0);
+    });
+  }
+
+  assignToSelected(id) {
+    this.loadout[this.selected] = id;
+    this.renderHotbar();
+    this.o.onHotbarChange?.([...this.loadout]);
+    this.toast(`${BLOCKS[id].name} → slot ${this.selected + 1}`, 1100);
+  }
+
+  setPanelOpen(open) {
+    this.panelOpen = open;
+    this.el.blockPanel.classList.toggle('hidden', !open);
+    this.el.blocksBtn.classList.toggle('active', open);
+    if (open) this.renderPanel();
+    else this.cancelDrag();
+  }
+
+  bindBlockPanel() {
+    this.el.blocksBtn.addEventListener('click', () => this.setPanelOpen(!this.panelOpen));
+    this.el.closeBlockPanel.addEventListener('click', () => this.setPanelOpen(false));
+  }
+
+  /* ───────── drag to/from hotbar ───────── */
+  bindDrag() {
+    const move = (e) => {
+      const p = this.dragPress;
+      if (!p || e.pointerId !== p.id) return;
+      if (!p.dragging) {
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 8) return;
+        if (p.payload.type === 'hotbar' && !p.payload.id) return;
+        p.dragging = true;
+        const block = BLOCKS[p.payload.id];
+        this.ghost = document.createElement('div');
+        this.ghost.className = 'drag-ghost';
+        this.ghost.innerHTML = `<img src="${iconUrl(block.icon)}" alt="">`;
+        document.body.appendChild(this.ghost);
+      }
+      if (this.ghost) {
+        this.ghost.style.left = e.clientX + 'px';
+        this.ghost.style.top = e.clientY + 'px';
+      }
+      e.preventDefault();
+    };
+
+    const up = (e) => {
+      const p = this.dragPress;
+      if (!p || e.pointerId !== p.id) return;
+      this.dragPress = null;
+      if (p.dragging) this.drop(e.clientX, e.clientY, p);
+      else p.onTap?.();
+      this.removeGhost();
+    };
+    const cancel = (e) => {
+      if (!this.dragPress || e.pointerId !== this.dragPress.id) return;
+      this.dragPress = null;
+      this.removeGhost();
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  }
+
+  startPress(e, payload, onTap) {
+    if (this.dragPress) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.dragPress = { id: e.pointerId, x: e.clientX, y: e.clientY, payload, onTap, dragging: false };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  removeGhost() {
+    if (this.ghost) { this.ghost.remove(); this.ghost = null; }
+  }
+
+  cancelDrag() {
+    this.dragPress = null;
+    this.removeGhost();
+  }
+
+  drop(x, y, p) {
+    const under = document.elementFromPoint(x, y);
+    const slotEl = under ? under.closest('.slot') : null;
+    const panelEl = under ? under.closest('#blockPanel') : null;
+    const slot = slotEl ? Number(slotEl.dataset.index) : -1;
+
+    if (p.payload.type === 'panel') {
+      if (slot >= 0) {
+        this.loadout[slot] = p.payload.id;
+        this.committedHotbar(`${BLOCKS[p.payload.id].name} → slot ${slot + 1}`);
+      }
+      return;
+    }
+
+    if (slot >= 0 && slot !== p.payload.slot) {
+      const old = this.loadout[slot];
+      this.loadout[slot] = p.payload.id;
+      this.loadout[p.payload.slot] = old;
+      this.committedHotbar('Hotbar reordered');
+    } else if (panelEl) {
+      this.loadout[p.payload.slot] = 0;
+      this.committedHotbar(`Removed ${BLOCKS[p.payload.id].name}`);
+    }
+  }
+
+  committedHotbar(message) {
+    this.renderHotbar();
+    this.o.onHotbarChange?.([...this.loadout]);
+    if (message) this.toast(message, 1100);
   }
 
   /* ───────── touch controls ───────── */
@@ -375,6 +581,7 @@ export class HUD {
 
   setMenuOpen(open) {
     this.menuOpen = open;
+    if (open) this.setPanelOpen(false);
     this.el.menu.classList.toggle('hidden', !open);
     if (open) {
       this.releaseAll?.();

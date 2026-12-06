@@ -4,7 +4,7 @@ import { World, CHUNK, HEIGHT, SURFACE, defaultId } from '../src/world.js';
 import { Player } from '../src/player.js';
 import { Sky } from '../src/sky.js';
 import { getWorld } from '../src/worlds.js';
-import { WATER, LEAVES, HOTBAR, BLOCKS } from '../src/blocks.js';
+import { WATER, LEAVES, HOTBAR, BLOCKS, PALETTE, TEX_SOURCES } from '../src/blocks.js';
 import { createWaterMaterial } from '../src/water.js';
 
 const scene = new THREE.Scene();
@@ -191,6 +191,9 @@ assert.equal(BLOCKS[12].hardness, Infinity, 'water unbreakable');
 
 console.log('· valley world');
 assert.equal(HOTBAR.length, 10, 'ten hotbar slots');
+assert.ok(PALETTE.length >= 40, 'palette has all the nice textures');
+assert.equal(new Set(PALETTE.map((b) => b.id)).size, PALETTE.length, 'unique palette ids');
+for (const b of PALETTE) assert.ok(b.layers.every((l) => l >= 0 && l < TEX_SOURCES.length), 'valid palette texture layer');
 const valley = getWorld('valley');
 assert.ok(valley.spawn[1] > 11, 'valley spawn is on land');
 const vw = new World(scene, material, 2, valley, createWaterMaterial());

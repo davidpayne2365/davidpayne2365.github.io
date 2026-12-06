@@ -12,6 +12,45 @@ export const TEX_SOURCES = [
   'brick_4',                  // 8
   'gravel',                   // 9
   'forest_leaves_03',         // 10 leaves
+  'forest_floor',
+  'grass_path_3',
+  'flower_scattered_dirt',
+  'mossy_rock',
+  'snow_03',
+  'coast_sand_01',
+  'red_sand',
+  'damp_beach_sand',
+  'rock_face_03',
+  'cliff_side',
+  'stone_wall_05',
+  'volcanic_rock_tiles',
+  'marble_tiles',
+  'mossy_stone_wall',
+  'red_sandstone_wall',
+  'dark_planks',
+  'oak_wood_planks',
+  'weathered_planks',
+  'bamboo_wall',
+  'wood_chips',
+  'medieval_red_brick',
+  'white_bricks',
+  'yellow_brick',
+  'castle_brick_02_red',
+  'factory_brick',
+  'mossy_brick',
+  'clay_roof_tiles',
+  'roof_slates_02',
+  'thatch_roof_angled',
+  'blue_metal_plate',
+  'metal_plate',
+  'rusty_metal_02',
+  'terracotta_floor_tiles',
+  'checkered_pavement_tiles',
+  'white_plaster_02',
+  'yellow_plaster',
+  'blue_plaster_wall',
+  'grey_plaster',
+  'coral_ground_02',
 ];
 
 export const TEX = {
@@ -35,12 +74,61 @@ export const BLOCKS = [
   { id: 10, key: 'bedrock', name: 'Bedrock', icon: 'rock_01', hardness: Infinity, layers: [TEX.STONE, TEX.STONE, TEX.STONE], color: '#5d5b53', breakable: false, solid: true },
   { id: 11, key: 'leaves', hotbar: true, name: 'Leaves', icon: 'forest_leaves_03', hardness: BREAK_TIME, layers: [TEX.LEAVES, TEX.LEAVES, TEX.LEAVES], color: '#4e7a2e', solid: true },
   { id: 12, key: 'water', name: 'Water', icon: 'water', hardness: Infinity, layers: [TEX.LEAVES, TEX.LEAVES, TEX.LEAVES], color: '#2f7f9e', breakable: false, solid: false, water: true },
+  { id: 13, key: 'forest_floor', name: 'Forest Floor', icon: 'forest_floor', hardness: BREAK_TIME, layers: [11, 11, 11], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 14, key: 'grass_path_3', name: 'Grass Path', icon: 'grass_path_3', hardness: BREAK_TIME, layers: [12, 12, 12], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 15, key: 'flower_scattered_dirt', name: 'Flower Dirt', icon: 'flower_scattered_dirt', hardness: BREAK_TIME, layers: [13, 13, 13], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 16, key: 'mossy_rock', name: 'Mossy Rock', icon: 'mossy_rock', hardness: BREAK_TIME, layers: [14, 14, 14], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 17, key: 'snow_03', name: 'Packed Snow', icon: 'snow_03', hardness: BREAK_TIME, layers: [15, 15, 15], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 18, key: 'coast_sand_01', name: 'Coast Sand', icon: 'coast_sand_01', hardness: BREAK_TIME, layers: [16, 16, 16], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 19, key: 'red_sand', name: 'Red Sand', icon: 'red_sand', hardness: BREAK_TIME, layers: [17, 17, 17], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 20, key: 'damp_beach_sand', name: 'Beach Sand', icon: 'damp_beach_sand', hardness: BREAK_TIME, layers: [18, 18, 18], color: '#888888', solid: true, palette: true, category: 'Ground' },
+  { id: 21, key: 'rock_face_03', name: 'Rugged Rock', icon: 'rock_face_03', hardness: BREAK_TIME, layers: [19, 19, 19], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 22, key: 'cliff_side', name: 'Cliff Rock', icon: 'cliff_side', hardness: BREAK_TIME, layers: [20, 20, 20], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 23, key: 'stone_wall_05', name: 'Stone Bricks', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [21, 21, 21], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 24, key: 'volcanic_rock_tiles', name: 'Volcanic Rock', icon: 'volcanic_rock_tiles', hardness: BREAK_TIME, layers: [22, 22, 22], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 25, key: 'marble_tiles', name: 'Marble Tiles', icon: 'marble_tiles', hardness: BREAK_TIME, layers: [23, 23, 23], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 26, key: 'mossy_stone_wall', name: 'Mossy Stone', icon: 'mossy_stone_wall', hardness: BREAK_TIME, layers: [24, 24, 24], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 27, key: 'red_sandstone_wall', name: 'Red Sandstone', icon: 'red_sandstone_wall', hardness: BREAK_TIME, layers: [25, 25, 25], color: '#888888', solid: true, palette: true, category: 'Stone' },
+  { id: 28, key: 'dark_planks', name: 'Dark Planks', icon: 'dark_planks', hardness: BREAK_TIME, layers: [26, 26, 26], color: '#888888', solid: true, palette: true, category: 'Wood' },
+  { id: 29, key: 'oak_wood_planks', name: 'Oak Planks', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [27, 27, 27], color: '#888888', solid: true, palette: true, category: 'Wood' },
+  { id: 30, key: 'weathered_planks', name: 'Weathered Planks', icon: 'weathered_planks', hardness: BREAK_TIME, layers: [28, 28, 28], color: '#888888', solid: true, palette: true, category: 'Wood' },
+  { id: 31, key: 'bamboo_wall', name: 'Bamboo Wall', icon: 'bamboo_wall', hardness: BREAK_TIME, layers: [29, 29, 29], color: '#888888', solid: true, palette: true, category: 'Wood' },
+  { id: 32, key: 'wood_chips', name: 'Wood Chips', icon: 'wood_chips', hardness: BREAK_TIME, layers: [30, 30, 30], color: '#888888', solid: true, palette: true, category: 'Wood' },
+  { id: 33, key: 'medieval_red_brick', name: 'Medieval Brick', icon: 'medieval_red_brick', hardness: BREAK_TIME, layers: [31, 31, 31], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 34, key: 'white_bricks', name: 'White Bricks', icon: 'white_bricks', hardness: BREAK_TIME, layers: [32, 32, 32], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 35, key: 'yellow_brick', name: 'Yellow Brick', icon: 'yellow_brick', hardness: BREAK_TIME, layers: [33, 33, 33], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 36, key: 'castle_brick_02_red', name: 'Castle Brick', icon: 'castle_brick_02_red', hardness: BREAK_TIME, layers: [34, 34, 34], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 37, key: 'factory_brick', name: 'Factory Brick', icon: 'factory_brick', hardness: BREAK_TIME, layers: [35, 35, 35], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 38, key: 'mossy_brick', name: 'Mossy Brick', icon: 'mossy_brick', hardness: BREAK_TIME, layers: [36, 36, 36], color: '#888888', solid: true, palette: true, category: 'Brick' },
+  { id: 39, key: 'clay_roof_tiles', name: 'Clay Roof', icon: 'clay_roof_tiles', hardness: BREAK_TIME, layers: [37, 37, 37], color: '#888888', solid: true, palette: true, category: 'Roof' },
+  { id: 40, key: 'roof_slates_02', name: 'Slate Roof', icon: 'roof_slates_02', hardness: BREAK_TIME, layers: [38, 38, 38], color: '#888888', solid: true, palette: true, category: 'Roof' },
+  { id: 41, key: 'thatch_roof_angled', name: 'Thatch', icon: 'thatch_roof_angled', hardness: BREAK_TIME, layers: [39, 39, 39], color: '#888888', solid: true, palette: true, category: 'Roof' },
+  { id: 42, key: 'blue_metal_plate', name: 'Blue Metal', icon: 'blue_metal_plate', hardness: BREAK_TIME, layers: [40, 40, 40], color: '#888888', solid: true, palette: true, category: 'Metal' },
+  { id: 43, key: 'metal_plate', name: 'Metal Plate', icon: 'metal_plate', hardness: BREAK_TIME, layers: [41, 41, 41], color: '#888888', solid: true, palette: true, category: 'Metal' },
+  { id: 44, key: 'rusty_metal_02', name: 'Rusty Metal', icon: 'rusty_metal_02', hardness: BREAK_TIME, layers: [42, 42, 42], color: '#888888', solid: true, palette: true, category: 'Metal' },
+  { id: 45, key: 'terracotta_floor_tiles', name: 'Terracotta', icon: 'terracotta_floor_tiles', hardness: BREAK_TIME, layers: [43, 43, 43], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 46, key: 'checkered_pavement_tiles', name: 'Checkered Tile', icon: 'checkered_pavement_tiles', hardness: BREAK_TIME, layers: [44, 44, 44], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 47, key: 'white_plaster_02', name: 'White Plaster', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [45, 45, 45], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 48, key: 'yellow_plaster', name: 'Yellow Plaster', icon: 'yellow_plaster', hardness: BREAK_TIME, layers: [46, 46, 46], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 49, key: 'blue_plaster_wall', name: 'Blue Plaster', icon: 'blue_plaster_wall', hardness: BREAK_TIME, layers: [47, 47, 47], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 50, key: 'grey_plaster', name: 'Grey Plaster', icon: 'grey_plaster', hardness: BREAK_TIME, layers: [48, 48, 48], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 51, key: 'coral_ground_02', name: 'Coral Ground', icon: 'coral_ground_02', hardness: BREAK_TIME, layers: [49, 49, 49], color: '#888888', solid: true, palette: true, category: 'Decor' },
 ];
 
 export const LEAVES = 11;
 export const WATER = 12;
 
+// Extra palette textures become full blocks at IDs 13+.
+const baseCategories = {
+  grass: 'Ground', dirt: 'Ground', sand: 'Ground', snow: 'Ground', gravel: 'Ground', leaves: 'Ground',
+  stone: 'Stone', cobble: 'Stone', planks: 'Wood', brick: 'Brick',
+};
+for (const b of BLOCKS) {
+  if (baseCategories[b.key]) { b.palette = true; b.category = baseCategories[b.key]; }
+}
+
 export const HOTBAR = BLOCKS.filter((b) => b.hotbar);
+export const PALETTE = BLOCKS.filter((b) => b.palette);
 export const BEDROCK = 10;
 
 // Face order used by the mesher: +X, -X, +Y, -Y, +Z, -Z

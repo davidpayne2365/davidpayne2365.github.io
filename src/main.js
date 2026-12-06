@@ -1,6 +1,6 @@
 // Skyforge · Flatlands — game bootstrap, input, interactions and main loop.
 import * as THREE from '../public/vendor/three.module.js';
-import { BLOCKS, HOTBAR } from './blocks.js';
+import { BLOCKS, PALETTE } from './blocks.js';
 import { buildBlockTextures } from './textures.js';
 import { World, HEIGHT } from './world.js';
 import { Player } from './player.js';
@@ -74,6 +74,7 @@ let pCursor = 0;
 hud = new HUD({
   onSelect: selectSlot,
   onPlace: placeBlock,
+  onHotbarChange: () => { dirtySave = true; },
   onPlaceStart: () => { placeHeldTouch = true; },
   onPlaceEnd: () => { placeHeldTouch = false; },
   onMineStart: () => { miningHeld = true; },
@@ -568,7 +569,9 @@ function placeBlock() {
   if (y < 0 || y >= HEIGHT) return;
   if (world.getBlock(x, y, z)) return;
 
-  const block = HOTBAR[hud.selected];
+  const blockId = hud.loadout[hud.selected];
+  if (!blockId) { hud.toast('Empty hotbar slot'); return; }
+  const block = BLOCKS[blockId];
   if ((inv[block.id] || 0) <= 0) {
     const now = performance.now();
     if (now > emptyPlaceToastAt) {
@@ -763,6 +766,7 @@ function bindInput() {
     if (e.code === 'Escape') {
       e.preventDefault();
       if (!entered) return;
+      if (hud.panelOpen) { hud.setPanelOpen(false); return; }
       hud.setMenuOpen(!hud.menuOpen);
       return;
     }
@@ -1016,7 +1020,8 @@ function toggleSound() {
 
 function selectSlot(i) {
   hud.setSelected(i);
-  hud.toast(HOTBAR[i].name, 800);
+  const b = BLOCKS[hud.loadout[i]];
+  hud.toast(b ? b.name : 'Empty hotbar slot', 800);
   dirtySave = true;
 }
 
@@ -1038,19 +1043,20 @@ function onResize() {
 
 /* ───────────────────────── save / load ───────────────────────── */
 function readSave() {
-  for (const b of HOTBAR) inv[b.id] = 64;
+  for (const b of PALETTE) inv[b.id] = 64;
   let d = null;
   try { d = JSON.parse(localStorage.getItem(saveKey) || 'null'); } catch { d = null; }
   if (!d || d.v !== 1) { hud.setSelected(0); return; }
 
   if (Array.isArray(d.edits)) world.loadEdits(d.edits);
   if (d.inv && typeof d.inv === 'object') {
-    for (const b of HOTBAR) {
+    for (const b of PALETTE) {
       const n = Number(d.inv[b.id]);
       if (Number.isFinite(n)) inv[b.id] = Math.max(0, Math.min(999, n));
     }
   }
   if (Number.isFinite(d.slot)) hud.setSelected(Math.max(0, Math.min(9, d.slot)));
+  if (Array.isArray(d.hotbar)) hud.setHotbar(d.hotbar);
   if (Number.isFinite(d.time) && d.time >= 0 && d.time < 24) timeOfDay = d.time;
   if (Number.isFinite(d.nightVariant)) nightVariant = Math.max(0, Math.min(4, d.nightVariant));
   if (typeof d.sky === 'string' && ['auto', 'day', 'sunset', 'night'].includes(d.sky)) {
@@ -1083,6 +1089,7 @@ function saveNow() {
       slot: hud.selected,
       time: timeOfDay,
       sky: skyMode,
+      hotbar: [...hud.loadout],
       nightVariant,
       weather: weather ? weather.mode : 'auto',
       pos: [player.pos.x, player.pos.y, player.pos.z],
