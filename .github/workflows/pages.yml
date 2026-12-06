@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # The mirror repo publishes with a branch Pages build; only the root repo deploys via Actions.
+    if: github.repository == 'davidpayne2365/davidpayne2365.github.io'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
