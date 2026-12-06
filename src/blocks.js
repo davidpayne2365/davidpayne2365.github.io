@@ -75,6 +75,10 @@ const CHECKERED_LAYER = TEX_SOURCES.indexOf('checkered_pavement_tiles');
 const WHITE_BRICK_LAYER = TEX_SOURCES.indexOf('white_bricks');
 const YELLOW_LAYER = TEX_SOURCES.indexOf('yellow_brick');
 const LEAVES_LAYER = TEX_SOURCES.indexOf('forest_leaves_03');
+const CLAY_ROOF_LAYER = TEX_SOURCES.indexOf('clay_roof_tiles');
+const SLATE_LAYER = TEX_SOURCES.indexOf('roof_slates_02');
+const RED_BRICK_LAYER = TEX_SOURCES.indexOf('medieval_red_brick');
+const BLUE_PLASTER_LAYER = TEX_SOURCES.indexOf('blue_plaster_wall');
 
 // id matches the index in this array (0 = air), so world data can be a Uint8Array.
 export const BLOCKS = [
@@ -210,6 +214,25 @@ BLOCKS.push(
   { id: 109, key: 'birdbath', name: 'Birdbath', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: WHITE_PLASTER_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'birdbath' },
   { id: 110, key: 'tall_ladder', name: 'Tall Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'ladder' },
   { id: 111, key: 'tall_ladder_upper', name: 'Tall Ladder', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: false, category: 'Objects', shape: 'ladder', stackBase: 110, stackIndex: 1 },
+  { id: 112, key: 'arched_window', name: 'Arched Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: true, category: 'Objects', shape: 'archWindowLower' },
+  { id: 113, key: 'arched_window_upper', name: 'Arched Window', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#d9d2c3', solid: true, palette: false, category: 'Objects', shape: 'archWindowUpper', stackBase: 112, stackIndex: 1 },
+  { id: 114, key: 'oak_stairs', name: 'Oak Stairs', icon: 'oak_wood_planks', hardness: BREAK_TIME, layers: [OAK_LAYER, OAK_LAYER, OAK_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8a6237', solid: true, palette: true, category: 'Objects', shape: 'stairs' },
+  { id: 115, key: 'stone_stairs', name: 'Stone Stairs', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: MOSSY_STONE_LAYER, trimLayer: MARBLE_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'stairs' },
+  { id: 116, key: 'roof_ridge', name: 'Roof Ridge', icon: 'clay_roof_tiles', hardness: BREAK_TIME, layers: [CLAY_ROOF_LAYER, CLAY_ROOF_LAYER, CLAY_ROOF_LAYER], accentLayer: SLATE_LAYER, trimLayer: SLATE_LAYER, color: '#a55943', solid: true, palette: true, category: 'Objects', shape: 'roofRidge' },
+  { id: 117, key: 'chimney', name: 'Brick Chimney', icon: 'medieval_red_brick', hardness: BREAK_TIME, layers: [RED_BRICK_LAYER, RED_BRICK_LAYER, RED_BRICK_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#9a5f48', solid: true, palette: true, category: 'Objects', shape: 'chimneyBase' },
+  { id: 118, key: 'chimney_mid', name: 'Brick Chimney', icon: 'medieval_red_brick', hardness: BREAK_TIME, layers: [RED_BRICK_LAYER, RED_BRICK_LAYER, RED_BRICK_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#9a5f48', solid: true, palette: false, category: 'Objects', shape: 'chimneyMid', stackBase: 117, stackIndex: 1 },
+  { id: 119, key: 'chimney_top', name: 'Brick Chimney', icon: 'medieval_red_brick', hardness: BREAK_TIME, layers: [RED_BRICK_LAYER, RED_BRICK_LAYER, RED_BRICK_LAYER], accentLayer: STONE_BRICK_LAYER, trimLayer: STONE_BRICK_LAYER, color: '#9a5f48', solid: true, palette: false, category: 'Objects', shape: 'chimneyTop', stackBase: 117, stackIndex: 2 },
+  { id: 120, key: 'awning', name: 'Blue Awning', icon: 'blue_plaster_wall', hardness: BREAK_TIME, layers: [BLUE_PLASTER_LAYER, BLUE_PLASTER_LAYER, BLUE_PLASTER_LAYER], accentLayer: DARK_WOOD_LAYER, trimLayer: WHITE_PLASTER_LAYER, color: '#5c85ad', solid: false, palette: true, category: 'Objects', shape: 'awning' },
+  { id: 121, key: 'balcony_rail', name: 'Balcony Railing', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: true, palette: true, category: 'Objects', shape: 'balconyRail' },
+  { id: 122, key: 'well', name: 'Stone Well', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8e9b92', solid: true, palette: true, category: 'Objects', shape: 'wellBase' },
+  { id: 123, key: 'well_top', name: 'Stone Well', icon: 'stone_wall_05', hardness: BREAK_TIME, layers: [STONE_BRICK_LAYER, STONE_BRICK_LAYER, STONE_BRICK_LAYER], accentLayer: BLUE_METAL_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#8e9b92', solid: true, palette: false, category: 'Objects', shape: 'wellTop', stackBase: 122, stackIndex: 1 },
+  { id: 124, key: 'bed', name: 'Oak Bed', icon: 'white_plaster_02', hardness: BREAK_TIME, layers: [WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER, WHITE_PLASTER_LAYER], accentLayer: BLUE_PLASTER_LAYER, trimLayer: DARK_WOOD_LAYER, color: '#e1ddd0', solid: true, palette: true, category: 'Objects', shape: 'bed' },
+  { id: 125, key: 'counter', name: 'Kitchen Counter', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: MARBLE_LAYER, trimLayer: METAL_LAYER, color: '#745130', solid: true, palette: true, category: 'Objects', shape: 'counter' },
+  { id: 126, key: 'wall_shelf', name: 'Wall Shelf', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'wallShelf' },
+  { id: 127, key: 'trellis', name: 'Garden Trellis', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: OAK_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'trellisBase' },
+  { id: 128, key: 'trellis_upper', name: 'Garden Trellis', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: OAK_LAYER, color: '#7d5834', solid: false, palette: false, category: 'Objects', shape: 'trellisUpper', stackBase: 127, stackIndex: 1 },
+  { id: 129, key: 'fence_gate', name: 'Open Fence Gate', icon: 'dark_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7d5834', solid: false, palette: true, category: 'Objects', shape: 'fenceGate' },
+  { id: 130, key: 'flower_box', name: 'Flower Box', icon: 'terracotta_floor_tiles', hardness: BREAK_TIME, layers: [TERRACOTTA_LAYER, TERRACOTTA_LAYER, TERRACOTTA_LAYER], accentLayer: LEAVES_LAYER, trimLayer: DARK_WOOD_LAYER, flowerLayer: YELLOW_LAYER, color: '#a96f4b', solid: true, palette: true, category: 'Objects', shape: 'flowerBox' },
 );
 
 // Link vertical multi-block structures. Breaking any part removes the whole object.
@@ -220,11 +243,35 @@ for (const [baseId, partIds] of [
   [102, [102, 103, 104]],
   [105, [105, 106]],
   [110, [110, 111]],
+  [112, [112, 113]],
+  [117, [117, 118, 119]],
+  [122, [122, 123]],
+  [127, [127, 128]],
 ]) {
   BLOCKS[baseId].stack = partIds;
   for (let i = 1; i < partIds.length; i++) {
     BLOCKS[partIds[i]].stackBase = baseId;
     BLOCKS[partIds[i]].stackIndex = i;
+  }
+}
+
+
+// Additional single-block architecture pieces also rotate to face the player.
+for (const baseId of [114, 115, 116, 120, 121, 124, 125, 129]) {
+  const base = BLOCKS[baseId];
+  base.variants = [baseId];
+  for (let rot = 1; rot < 4; rot++) {
+    const variant = {
+      ...base,
+      id: BLOCKS.length,
+      rot,
+      palette: false,
+      hotbar: false,
+      baseId,
+      variants: undefined,
+    };
+    BLOCKS.push(variant);
+    base.variants.push(variant.id);
   }
 }
 
