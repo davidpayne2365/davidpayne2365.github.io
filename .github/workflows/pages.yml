@@ -28,6 +28,12 @@ jobs:
           cp -r src public fonts _site/
           touch _site/.nojekyll
 
+      - name: Version static modules
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i "s|src/main.js\"|src/main.js?v=$V\"|" _site/index.html
+          sed -i -E "s|from '\./([A-Za-z0-9_.-]+\.js)'|from './\1?v=$V'|g" _site/src/*.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
