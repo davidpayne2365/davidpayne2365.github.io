@@ -62,6 +62,11 @@ class ValleyGenerator {
     this.saveKey = 'skyforge.valley.v1';
     this.seed = 20260;
     this.spawn = this.findSpawn();
+    this.temple = this.buildTemple();
+    this.glowPoints = this.temple ? this.temple.lamps : [];
+    if (this.temple) {
+      this.spawnYaw = Math.atan2(-(this.temple.cx - this.spawn[0]), -(this.temple.cz - this.spawn[2]));
+    }
   }
 
   heightAt(x, z) {
@@ -88,6 +93,10 @@ class ValleyGenerator {
   }
 
   treeAt(cx, cz) {
+    if (this.temple) {
+      const t = this.temple;
+      if (cx * 8 >= t.x0 - 8 && cx * 8 <= t.x1 + 8 && cz * 8 >= t.z0 - 8 && cz * 8 <= t.z1 + 20) return null;
+    }
     const r = hash2(cx, cz, this.seed + 901);
     if (r > 0.31) return null;
     const x = cx * 8 + Math.floor(hash2(cx, cz, this.seed + 902) * 8);
@@ -140,6 +149,18 @@ class ValleyGenerator {
   }
 
   blockAt(x, y, z) {
+    const t = this.temple;
+    if (t) {
+      const b = t.blocks.get(x + ',' + y + ',' + z);
+      if (b) return b;
+      const surf = this.templeSurfaceAt(x, z);
+      if (surf >= 0) {
+        const h = this.heightAt(x, z);
+        if (y > surf) return 0;
+        if (y === surf) return ID.stone_wall_05;
+        if (y > h) return ID.stone_wall_05;
+      }
+    }
     const h = this.heightAt(x, z);
     const base = this.baseAt(x, y, z, h);
     if (base) return base;
@@ -180,11 +201,222 @@ class ValleyGenerator {
         }
       }
     }
+    // The temple overrides terrain and trees in its plateau/stair area.
+    if (this.temple) this.applyTempleToChunk(cx, cz, data);
   }
 
   isWater(x, y, z) {
     const h = this.heightAt(x, z);
     return h < SEA && y > h && y <= SEA;
+  }
+
+  findTempleSite() {
+    const sx = this.spawn[0], sz = this.spawn[2];
+    let best = null;
+    for (let r = 34; r <= 74; r += 7) {
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        const cx = Math.round(sx + Math.cos(ang) * r);
+        const cz = Math.round(sz + Math.sin(ang) * r);
+        let min = 999, max = -999, water = false;
+        for (let dx = -16; dx <= 16; dx += 4) for (let dz = -16; dz <= 16; dz += 4) {
+          const h = this.heightAt(cx + dx, cz + dz);
+          min = Math.min(min, h); max = Math.max(max, h);
+          if (h < SEA + 1) water = true;
+        }
+        if (water || max - min > 7) continue;
+        const score = -r * 0.4 - (max - min) * 2;
+        if (!best || score > best.score) best = { cx, cz, score };
+      }
+    }
+    if (!best) best = { cx: Math.round(sx + 42), cz: Math.round(sz + 42) };
+    let max = -999;
+    for (let dx = -17; dx <= 17; dx += 2) for (let dz = -17; dz <= 17; dz += 2) {
+      max = Math.max(max, this.heightAt(best.cx + dx, best.cz + dz));
+    }
+    return { cx: best.cx, cz: best.cz, base: max + 1 };
+  }
+
+  templeSurfaceAt(x, z) {
+    const t = this.temple;
+    if (!t) return -1;
+    if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) return t.base;
+    if (Math.abs(x - t.cx) <= 4 && z > t.z1 && z <= t.z1 + 12) return t.base - (z - t.z1);
+    return -1;
+  }
+
+  buildTemple() {
+    const site = this.findTempleSite();
+    const cx = site.cx, cz = site.cz, base = site.base;
+    const x0 = cx - 17, x1 = cx + 17, z0 = cz - 17, z1 = cz + 17;
+    const B = ID.stone_wall_05, M = ID.marble_tiles, C = ID.crystal, L = ID.lamp;
+    const R = ID.roof_slates_02, D = ID.dark_planks, BL = ID.blue_metal_plate;
+    if (B === undefined || C === undefined || L === undefined) return null;
+    const blocks = new Map();
+    const put = (x, y, z, id) => { blocks.set(x + ',' + y + ',' + z, id); };
+    const box = (ax, ay, az, bx, by, bz, id) => {
+      for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++)
+        for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++)
+          for (let z = Math.min(az, bz); z <= Math.max(az, bz); z++) put(x, y, z, id);
+    };
+    const X = (dx) => cx + dx, Z = (dz) => cz + dz;
+
+    // Terrace inlays and corner crystal obelisks.
+    for (let i = -16; i <= 16; i += 4) {
+      put(X(i), base, Z(-17), C); put(X(i), base, Z(17), C);
+      put(X(-17), base, Z(i), C); put(X(17), base, Z(i), C);
+    }
+    for (const ox of [-16, 16]) for (const oz of [-16, 16]) {
+      for (let y = 1; y <= 4; y++) put(X(ox), base + y, Z(oz), B);
+      for (let y = 5; y <= 11; y++) put(X(ox), base + y, Z(oz), C);
+      put(X(ox), base + 12, Z(oz), L);
+    }
+
+    // Perimeter walls, door and crystal bands.
+    for (let x = -13; x <= 13; x++) for (let y = 1; y <= 9; y++) {
+      if (!(Math.abs(x) <= 2 && y <= 6)) {
+        let id = ((x + 13) % 4 === 0 && y >= 2 && y <= 3) ? C : B;
+        if (y === 4 && (x + 13) % 6 === 0) id = L;
+        put(X(x), base + y, Z(13), id);
+      }
+      let id = ((x + 13) % 4 === 0 && y >= 2 && y <= 3) ? C : B;
+      if (y === 4 && (x + 13) % 6 === 0) id = L;
+      put(X(x), base + y, Z(-13), id);
+    }
+    for (let z = -13; z <= 13; z++) for (let y = 1; y <= 9; y++) {
+      for (const sx of [-13, 13]) {
+        if (sx === -13 && Math.abs(z) <= 2 && y <= 6) continue; // west entrance
+        let id = ((z + 13) % 4 === 0 && y >= 2 && y <= 3) ? C : B;
+        if (y === 4 && (z + 13) % 6 === 0) id = L;
+        put(X(sx), base + y, Z(z), id);
+      }
+    }
+    for (const z of [-3, 3]) {
+      for (let y = 1; y <= 9; y++) put(X(-13), base + y, Z(z), C);
+      put(X(-13), base + 2, Z(z), L);
+      put(X(-13), base + 6, Z(z), L);
+    }
+    // Grand entrance pillars.
+    for (const sx of [-3, 3]) for (let y = 1; y <= 9; y++) put(X(sx), base + y, Z(13), C);
+    put(X(-3), base + 2, Z(13), L); put(X(3), base + 2, Z(13), L);
+    put(X(-3), base + 6, Z(13), L); put(X(3), base + 6, Z(13), L);
+
+    // Interior partitions: entrance hall / central hall / sanctum / side rooms.
+    const partitionZ = (dz, door) => {
+      for (let x = -13; x <= 13; x++) for (let y = 1; y <= 9; y++) {
+        if (Math.abs(x) <= door && y <= 6) continue;
+        let id = ((x + 13) % 5 === 0 && y >= 2 && y <= 3) ? C : B;
+        if (y === 4 && (x + 13) % 7 === 0) id = L;
+        put(X(x), base + y, Z(dz), id);
+      }
+    };
+    partitionZ(7, 2);
+    partitionZ(-7, 1);
+    for (const sx of [-8, 8]) {
+      for (let z = -6; z <= 6; z++) for (let y = 1; y <= 9; y++) {
+        if (Math.abs(z) <= 1 && y <= 6) continue;
+        let id = ((z + 6) % 4 === 0 && y >= 2 && y <= 3) ? C : B;
+        if (y === 4 && (z + 6) % 8 === 0) id = L;
+        put(X(sx), base + y, Z(z), id);
+      }
+    }
+
+    // Roof with a central oculus and crystal rim.
+    for (let x = -13; x <= 13; x++) for (let z = -13; z <= 13; z++) {
+      if (Math.abs(x) <= 2 && Math.abs(z) <= 2) continue;
+      let id = R;
+      if ((Math.abs(x) === 3 && Math.abs(z) <= 3) || (Math.abs(z) === 3 && Math.abs(x) <= 3)) id = C;
+      put(X(x), base + 10, Z(z), id);
+    }
+
+    // Central spire through the oculus.
+    for (let y = 11; y <= 18; y++) put(X(0), base + y, Z(0), C);
+    put(X(0), base + 19, Z(0), L);
+    for (const [dx, dz] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) put(X(dx), base + 11, Z(dz), C);
+
+    // Four pillars in the central hall.
+    for (const dx of [-5, 5]) for (const dz of [-4, 4]) {
+      for (let y = 1; y <= 8; y++) put(X(dx), base + y, Z(dz), y === 5 ? C : M);
+      put(X(dx), base + 8, Z(dz), L);
+    }
+    for (const sx of [-4, 4]) for (let y = 1; y <= 8; y++) put(X(sx), base + y, Z(10), y === 5 ? C : M);
+    put(X(-4), base + 8, Z(10), L); put(X(4), base + 8, Z(10), L);
+
+    // Central altar.
+    box(X(-2), base + 1, Z(-1), X(2), base + 1, Z(1), M);
+    box(X(-1), base + 2, Z(-1), X(1), base + 2, Z(1), M);
+    put(X(0), base + 3, Z(0), C); put(X(0), base + 4, Z(0), L); put(X(0), base + 5, Z(0), C);
+    for (const [dx, dz] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) put(X(dx), base + 1, Z(dz), BL);
+
+    // Sanctum dais, crystal heart and glowing back wall.
+    for (let x = -4; x <= 4; x++) for (let z = -11; z <= -8; z++) put(X(x), base + 1, Z(z), M);
+    for (let x = -2; x <= 2; x++) for (let z = -10; z <= -9; z++) put(X(x), base + 2, Z(z), M);
+    for (let y = 3; y <= 6; y++) put(X(0), base + y, Z(-10), C);
+    put(X(0), base + 7, Z(-10), L);
+    for (const sx of [-2, 2]) put(X(sx), base + 2, Z(-10), L);
+    for (let x = -6; x <= 6; x++) for (let y = 1; y <= 8; y++) put(X(x), base + y, Z(-13), C);
+
+    // Side chambers: crystal clusters and dark wood shelves.
+    for (const sx of [-1, 1]) {
+      const cxs = sx * 11;
+      const clusterZ = sx < 0 ? -4 : 4;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const id = (dx === 0 && dz === 0) ? L : C;
+        put(X(cxs + dx), base + 1, Z(clusterZ + dz), id);
+        put(X(cxs + dx), base + 2, Z(clusterZ + dz), id);
+      }
+      for (let z = -4; z <= 4; z++) {
+        if (Math.abs(z) <= 2) continue;
+        put(X(sx * 12), base + 2, Z(z), D);
+        if (z % 2 === 0) put(X(sx * 12), base + 5, Z(z), D);
+      }
+    }
+
+    // Entrance path, inlays and lamps.
+    for (let z = 7; z <= 13; z++) for (let x = -1; x <= 1; x++) put(X(x), base, Z(z), M);
+    for (let z = 8; z <= 12; z += 2) { put(X(-2), base, Z(z), C); put(X(2), base, Z(z), C); }
+    for (const sx of [-3, 3]) { put(X(sx), base + 2, Z(9), L); put(X(sx), base + 2, Z(11), L); }
+
+    // Stair rails and lamps.
+    for (let i = 0; i < 12; i++) {
+      const sy = base - 1 - i;
+      const z = z1 + 1 + i;
+      for (const rx of [-4, 4]) {
+        put(X(rx), sy + 1, z, C);
+        if (i % 3 === 0) put(X(rx), sy + 2, z, L);
+      }
+    }
+
+    const lamps = [];
+    for (const [k, id] of blocks) {
+      if (id === L) { const [x, y, z] = k.split(',').map(Number); lamps.push([x + 0.5, y + 0.5, z + 0.5]); }
+    }
+    return { cx, cz, base, x0, x1, z0, z1, blocks, lamps };
+  }
+
+  applyTempleToChunk(cx, cz, data) {
+    const t = this.temple;
+    if (!t) return;
+    const x0 = cx * CHUNK, z0 = cz * CHUNK;
+    if (x0 + CHUNK - 1 < t.x0 || x0 > t.x1 || z0 + CHUNK - 1 < t.z0 || z0 > t.z1 + 12) return;
+    const B = ID.stone_wall_05;
+    const idx = (x, y, z) => (x - x0) + (z - z0) * CHUNK + y * CHUNK * CHUNK;
+    const ax0 = Math.max(x0, t.x0), ax1 = Math.min(x0 + CHUNK - 1, t.x1);
+    const az0 = Math.max(z0, t.z0), az1 = Math.min(z0 + CHUNK - 1, t.z1 + 12);
+    for (let x = ax0; x <= ax1; x++) for (let z = az0; z <= az1; z++) {
+      const surf = this.templeSurfaceAt(x, z);
+      if (surf < 0) continue;
+      const h = this.heightAt(x, z);
+      for (let y = 0; y < HEIGHT; y++) {
+        if (y > surf) data[idx(x, y, z)] = 0;
+        else if (y === surf) data[idx(x, y, z)] = B;
+        else if (y > h) data[idx(x, y, z)] = B;
+      }
+    }
+    for (const [k, id] of t.blocks) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK && y >= 0 && y < HEIGHT) data[idx(x, y, z)] = id;
+    }
   }
 
   findSpawn() {

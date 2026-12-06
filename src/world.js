@@ -166,7 +166,7 @@ export class World {
   geometryFor(ch) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const positions = [], normals = [], uvs = [], layers = [], aos = [], indices = [];
+    const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], indices = [];
     let vcount = 0;
 
     const solid = (x, y, z) => { const nid = this.getBlock(x, y, z); return nid !== 0 && nid !== WATER; };
@@ -178,6 +178,7 @@ export class World {
           const id = data[x + z * CHUNK + yOff];
           if (!id || id === WATER) continue;
           const block = BLOCKS[id];
+          const glow = block.glow || 0;
           const wx = ox + x, wz = oz + z;
           for (let f = 0; f < 6; f++) {
             const face = FACES[f];
@@ -208,6 +209,7 @@ export class World {
               uvs.push(face.uv[k][0], face.uv[k][1]);
               layers.push(layer);
               aos.push(AO_LEVELS[ao[k]]);
+              glows.push(glow);
             }
 
             // Flip the quad diagonal on strong AO gradients to avoid seams.
@@ -230,6 +232,7 @@ export class World {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute('layer', new THREE.Float32BufferAttribute(layers, 1));
     g.setAttribute('ao', new THREE.Float32BufferAttribute(aos, 1));
+    g.setAttribute('glow', new THREE.Float32BufferAttribute(glows, 1));
     g.setIndex(indices);
     g.computeBoundingSphere();
     return g;

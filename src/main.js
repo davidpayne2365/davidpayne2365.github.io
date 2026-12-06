@@ -42,7 +42,8 @@ const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
 let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat;
-let particles, highlight;
+let particles, highlight, glowField;
+let glowTime = 0;
 let entered = false, inputLocked = false;
 let skyMode = 'auto', timeOfDay = 8.6, nightVariant = 0;
 let soundOn = true;
@@ -198,6 +199,7 @@ async function boot() {
 
     waterMat = createWaterMaterial();
     world = new World(scene, worldMat, 6, worldDef, waterMat);
+    buildGlowField(worldDef.glowPoints || []);
     player = new Player(world);
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
     player.pos.copy(player.spawn);
@@ -266,6 +268,8 @@ function makeWorldMaterial(atlas) {
     uFogColor: { value: new THREE.Color(0.62, 0.74, 0.86) },
     uFogNear: { value: 34 },
     uFogFar: { value: 96 },
+    uTime: { value: 0 },
+    uGlowColor: { value: new THREE.Color(0.10, 0.60, 1.0) },
   };
 
   const mat = new THREE.RawShaderMaterial({
@@ -281,11 +285,13 @@ in vec3 normal;
 in vec2 uv;
 in float layer;
 in float ao;
+in float glow;
 out vec2 vUv;
 out float vLayer;
 out vec3 vNormal;
 out vec3 vWorld;
 out float vAo;
+out float vGlow;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
@@ -293,6 +299,7 @@ void main() {
   vLayer = layer;
   vNormal = normalize(mat3(modelMatrix) * normal);
   vAo = ao;
+  vGlow = glow;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: /* glsl */`
@@ -304,6 +311,8 @@ uniform vec3 uSunColor;
 uniform vec3 uAmbColor;
 uniform vec3 uFogColor;
 uniform vec3 cameraPosition;
+uniform vec3 uGlowColor;
+uniform float uTime;
 uniform float uFogNear;
 uniform float uFogFar;
 in vec2 vUv;
@@ -311,6 +320,7 @@ in float vLayer;
 in vec3 vNormal;
 in vec3 vWorld;
 in float vAo;
+in float vGlow;
 out vec4 fragColor;
 
 vec3 aces(vec3 x) {
@@ -330,6 +340,8 @@ void main() {
   vec3 light = uAmbColor * (0.58 + 0.42 * skyUp) + uSunColor * ndl;
 
   vec3 col = tex * light * vAo;
+  float pulse = 0.82 + 0.18 * sin(uTime * 2.0 + vWorld.x * 0.45 + vWorld.z * 0.55);
+  col += uGlowColor * vGlow * pulse;
   float dist = distance(vWorld, cameraPosition);
   float fog = smoothstep(uFogNear, uFogFar, dist);
   col = mix(col, uFogColor, fog);
@@ -367,6 +379,35 @@ function buildParticles() {
   particles.instanceMatrix.needsUpdate = true;
   particles.instanceColor.needsUpdate = true;
   scene.add(particles);
+}
+
+function buildGlowField(points) {
+  if (!points || !points.length) return;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(points.length * 3);
+  points.forEach((p, i) => { pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2]; });
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(230,250,255,1)');
+  grad.addColorStop(0.28, 'rgba(110,205,255,0.8)');
+  grad.addColorStop(0.65, 'rgba(40,120,255,0.25)');
+  grad.addColorStop(1, 'rgba(20,70,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.PointsMaterial({
+    map: tex, color: 0x9fe8ff, size: 2.5, transparent: true, opacity: 0.85,
+    depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    sizeAttenuation: true, fog: false,
+  });
+  glowField = new THREE.Points(geo, mat);
+  glowField.renderOrder = 5;
+  glowField.frustumCulled = false;
+  scene.add(glowField);
 }
 
 function buildHighlight() {
@@ -462,6 +503,9 @@ function loop(now) {
   lastEnv = env;
   applyLighting(env);
   waterMat.uniforms.uTime.value += dt;
+  worldMat.uniforms.uTime.value += dt;
+  glowTime += dt;
+  if (glowField) glowField.material.size = 2.35 + Math.sin(glowTime * 1.7) * 0.28;
 
   world.update(player.pos, 3);
   placeCooldown = Math.max(0, placeCooldown - dt);

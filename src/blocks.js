@@ -51,12 +51,16 @@ export const TEX_SOURCES = [
   'blue_plaster_wall',
   'grey_plaster',
   'coral_ground_02',
+  'blue_floor_tiles_01',
 ];
 
 export const TEX = {
   GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, STONE: 3, COBBLE: 4,
   SAND: 5, SNOW: 6, PLANKS: 7, BRICK: 8, GRAVEL: 9, LEAVES: 10,
 };
+
+const BLUE_METAL_LAYER = TEX_SOURCES.indexOf('blue_metal_plate');
+const CRYSTAL_LAYER = TEX_SOURCES.indexOf('blue_floor_tiles_01');
 
 // id matches the index in this array (0 = air), so world data can be a Uint8Array.
 export const BLOCKS = [
@@ -112,6 +116,8 @@ export const BLOCKS = [
   { id: 48, key: 'yellow_plaster', name: 'Yellow Plaster', icon: 'yellow_plaster', hardness: BREAK_TIME, layers: [46, 46, 46], color: '#888888', solid: true, palette: true, category: 'Decor' },
   { id: 49, key: 'blue_plaster_wall', name: 'Blue Plaster', icon: 'blue_plaster_wall', hardness: BREAK_TIME, layers: [47, 47, 47], color: '#888888', solid: true, palette: true, category: 'Decor' },
   { id: 50, key: 'grey_plaster', name: 'Grey Plaster', icon: 'grey_plaster', hardness: BREAK_TIME, layers: [48, 48, 48], color: '#888888', solid: true, palette: true, category: 'Decor' },
+  { id: 52, key: 'crystal', name: 'Blue Crystal', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#3fbfff', solid: true, palette: true, category: 'Crystal', glow: 1.1 },
+  { id: 53, key: 'lamp', name: 'Glow Lamp', icon: 'blue_metal_plate', hardness: BREAK_TIME, layers: [BLUE_METAL_LAYER, BLUE_METAL_LAYER, BLUE_METAL_LAYER], color: '#8fe8ff', solid: true, palette: true, category: 'Crystal', glow: 2.2 },
   { id: 51, key: 'coral_ground_02', name: 'Coral Ground', icon: 'coral_ground_02', hardness: BREAK_TIME, layers: [49, 49, 49], color: '#888888', solid: true, palette: true, category: 'Decor' },
 ];
 
