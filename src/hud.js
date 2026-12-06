@@ -16,7 +16,7 @@ export class HUD {
     this.menuOpen = false;
     this.coordsOn = false;
     this.autoStepOn = true;
-    this.clearFogOn = true;
+    this.fogDistance = 120;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -59,7 +59,8 @@ export class HUD {
       weatherSeg: document.getElementById('weatherSeg'),
       flyBtn: document.getElementById('flyBtn'),
       autoStepBtn: document.getElementById('autoStepBtn'),
-      clearFogBtn: document.getElementById('clearFogBtn'),
+      fogRange: document.getElementById('fogRange'),
+      fogValue: document.getElementById('fogValue'),
       coordsBtn: document.getElementById('coordsBtn'),
       fovRange: document.getElementById('fovRange'),
       fovValue: document.getElementById('fovValue'),
@@ -603,10 +604,11 @@ export class HUD {
       this.el.autoStepBtn.setAttribute('aria-pressed', String(this.autoStepOn));
       this.o.onAutoStep?.(this.autoStepOn);
     });
-    this.el.clearFogBtn.addEventListener('click', () => {
-      this.clearFogOn = !this.clearFogOn;
-      this.el.clearFogBtn.setAttribute('aria-pressed', String(this.clearFogOn));
-      this.o.onClearFog?.(this.clearFogOn);
+    this.el.fogRange.addEventListener('input', () => {
+      const v = Number(this.el.fogRange.value);
+      this.fogDistance = v;
+      this.el.fogValue.textContent = v >= 120 ? 'Off' : `${v} blocks`;
+      this.o.onFogDistance?.(v);
     });
     this.el.coordsBtn.addEventListener('click', () => {
       this.coordsOn = !this.coordsOn;
@@ -671,9 +673,10 @@ export class HUD {
     this.el.autoStepBtn.setAttribute('aria-pressed', String(on));
   }
 
-  setClearFog(on) {
-    this.clearFogOn = on;
-    this.el.clearFogBtn.setAttribute('aria-pressed', String(on));
+  setFogDistance(v) {
+    this.fogDistance = v;
+    this.el.fogRange.value = String(v);
+    this.el.fogValue.textContent = v >= 120 ? 'Off' : `${v} blocks`;
   }
 
   setCoords(on) {

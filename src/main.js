@@ -28,12 +28,21 @@ const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
-let clearFogSetting = true;
-try { clearFogSetting = localStorage.getItem('skyforge.clearfog') !== 'off'; } catch { /* ignore */ }
+let fogDistanceSetting = 120;
+try {
+  const raw = localStorage.getItem('skyforge.fogdistance');
+  if (raw !== null) {
+    const d = Number(raw);
+    if (Number.isFinite(d)) fogDistanceSetting = Math.max(20, Math.min(120, d));
+  }
+} catch { /* ignore */ }
 let fovSetting = 74;
 try {
-  const f = Number(localStorage.getItem('skyforge.fov'));
-  if (Number.isFinite(f)) fovSetting = Math.max(50, Math.min(110, f));
+  const raw = localStorage.getItem('skyforge.fov');
+  if (raw !== null) {
+    const f = Number(raw);
+    if (Number.isFinite(f)) fovSetting = Math.max(50, Math.min(110, f));
+  }
 } catch { /* ignore */ }
 try { if (hasWorld(worldId)) localStorage.setItem('skyforge.world', worldId); } catch { /* ignore */ }              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
@@ -150,11 +159,10 @@ hud = new HUD({
     dirtySave = true;
     hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
   },
-  onClearFog: (on) => {
-    clearFogSetting = on;
-    try { localStorage.setItem('skyforge.clearfog', on ? 'on' : 'off'); } catch { /* ignore */ }
+  onFogDistance: (v) => {
+    fogDistanceSetting = Math.max(20, Math.min(120, Number(v) || 120));
+    try { localStorage.setItem('skyforge.fogdistance', String(fogDistanceSetting)); } catch { /* ignore */ }
     dirtySave = true;
-    hud.toast(on ? 'Clear view — fog removed in Valley and Flatlands' : 'Distance fog on — Valley and Flatlands', 1600);
   },
   onFly: setFly,
   onRespawn: () => { player.respawn(); dirtySave = true; hud.toast('Back at spawn'); },
@@ -220,7 +228,7 @@ async function boot() {
     camera.fov = fovSetting;
     camera.updateProjectionMatrix();
     hud.setAutoStep(autoStepSetting);
-    hud.setClearFog(clearFogSetting);
+    hud.setFogDistance(fogDistanceSetting);
     hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
@@ -554,16 +562,19 @@ function applyLighting(env) {
   u.uSunColor.value.copy(env.sunColor);
   u.uAmbColor.value.copy(env.ambColor);
   u.uFogColor.value.copy(env.fogColor);
-  u.uFogNear.value = clearFogSetting ? 1000000 : env.fogNear;
-  u.uFogFar.value = clearFogSetting ? 1000001 : env.fogFar;
+  const fogOff = fogDistanceSetting >= 120;
+  const fogNear = fogOff ? 1000000 : fogDistanceSetting;
+  const fogFar = fogOff ? 1000001 : fogDistanceSetting + 45;
+  u.uFogNear.value = fogNear;
+  u.uFogFar.value = fogFar;
   const w = waterMat?.uniforms;
   if (w) {
     w.uSunDir.value.copy(env.lightDir);
     w.uSunColor.value.copy(env.sunColor);
     w.uAmbColor.value.copy(env.ambColor);
     w.uFogColor.value.copy(env.fogColor);
-    w.uFogNear.value = clearFogSetting ? 1000000 : env.fogNear;
-    w.uFogFar.value = clearFogSetting ? 1000001 : env.fogFar;
+    w.uFogNear.value = fogNear;
+    w.uFogFar.value = fogFar;
   }
 }
 
