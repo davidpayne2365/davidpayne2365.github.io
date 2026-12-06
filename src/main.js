@@ -124,7 +124,7 @@ async function boot() {
       hud.setProgress(0.33 + p * 0.5, 'Bringing in the sky…');
     });
 
-    world = new World(scene, worldMat, 6);
+    world = new World(scene, worldMat, 6, new URLSearchParams(location.search).has('allfaces'));
     player = new Player(world);
     readSave();
     hud.setInventory(inv);

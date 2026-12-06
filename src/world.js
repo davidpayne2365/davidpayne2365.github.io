@@ -33,10 +33,11 @@ const FACES = [
 ];
 
 export class World {
-  constructor(scene, material, radius = 6) {
+  constructor(scene, material, radius = 6, allFaces = false) {
     this.scene = scene;
     this.material = material;
     this.radius = radius;
+    this.allFaces = allFaces;
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
     this.dirty = new Set();
@@ -164,11 +165,15 @@ export class World {
           if (!id) continue;
           const block = BLOCKS[id];
           const wx = ox + x, wz = oz + z;
+          // Built blocks (anything that is not the natural flat terrain) render all
+          // six faces. This keeps player structures watertight even when a neighbor
+          // chunk's mesh is stale or a face would otherwise be culled incorrectly.
+          const forceFaces = this.allFaces || y > SURFACE || id !== defaultId(y);
 
           for (let f = 0; f < 6; f++) {
             const face = FACES[f];
             const n = face.n;
-            if (solid(wx + n[0], y + n[1], wz + n[2])) continue;
+            if (!forceFaces && solid(wx + n[0], y + n[1], wz + n[2])) continue;
 
             const bx = wx + n[0], by = y + n[1], bz = wz + n[2];
             const layer = faceLayer(block, f);
