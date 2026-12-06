@@ -29,6 +29,8 @@ const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
+let ghostPreviewSetting = true;
+try { ghostPreviewSetting = localStorage.getItem('skyforge.ghostpreview') !== 'off'; } catch { /* ignore */ }
 let fogDistanceSetting = 120;
 try {
   const raw = localStorage.getItem('skyforge.fogdistance');
@@ -63,6 +65,10 @@ let inv = {};
 let dirtySave = false, saveClock = 0, ignoreSave = false;
 let miningHeld = false, mineProgress = 0, mineKey = '', placeCooldown = 0, bedrockToastAt = 0;
 let target = null;
+let ghostGroup = null, ghostMesh = null, ghostLine = null, ghostMat = null;
+const ghostCache = new Map();
+let ghostWorld = null;
+const GHOST_WHITE = new THREE.Color(0xffffff);
 let lookPointer = null;
 let mouseFallback = null;
 let lastJumpTap = 0;
@@ -160,6 +166,12 @@ hud = new HUD({
     dirtySave = true;
     hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
   },
+  onGhostPreview: (on) => {
+    ghostPreviewSetting = on;
+    try { localStorage.setItem('skyforge.ghostpreview', on ? 'on' : 'off'); } catch { /* ignore */ }
+    if (!on) hideGhost();
+    hud.toast(on ? 'Ghost preview on' : 'Ghost preview off', 1200);
+  },
   onFogDistance: (v) => {
     fogDistanceSetting = Math.max(20, Math.min(120, Number(v) || 120));
     try { localStorage.setItem('skyforge.fogdistance', String(fogDistanceSetting)); } catch { /* ignore */ }
@@ -231,6 +243,7 @@ async function boot() {
     camera.updateProjectionMatrix();
     hud.setAutoStep(autoStepSetting);
     hud.setFogDistance(fogDistanceSetting);
+    hud.setGhostPreview(ghostPreviewSetting);
     hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
@@ -537,6 +550,62 @@ function buildHighlight() {
   highlight.renderOrder = 3;
   highlight.visible = false;
   scene.add(highlight);
+
+  ghostMat = new THREE.MeshBasicMaterial({
+    color: 0x9fe8ff, transparent: true, opacity: 0.30, depthWrite: false,
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1,
+  });
+  ghostMesh = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat);
+  ghostMesh.frustumCulled = false;
+  ghostMesh.renderOrder = 2;
+  ghostLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+    color: 0xcff6ff, transparent: true, opacity: 0.65, depthWrite: false,
+  }));
+  ghostLine.frustumCulled = false;
+  ghostLine.renderOrder = 3;
+  ghostGroup = new THREE.Group();
+  ghostGroup.add(ghostMesh, ghostLine);
+  ghostGroup.visible = false;
+  scene.add(ghostGroup);
+}
+
+function hideGhost() {
+  if (ghostGroup) ghostGroup.visible = false;
+}
+
+function ensureGhostWorld() {
+  if (ghostWorld) return;
+  const empty = { fillChunk() {}, blockAt() { return 0; } };
+  ghostWorld = new World(new THREE.Scene(), null, 0, empty);
+  ghostWorld.createChunk(0, 0);
+}
+
+function ghostData(placement) {
+  const key = placement.placeId;
+  const cached = ghostCache.get(key);
+  if (cached) return cached;
+  ensureGhostWorld();
+  for (let y = 0; y < 6; y++) ghostWorld.setBlock(0, y, 0, 0);
+  for (let i = 0; i < placement.parts.length; i++) {
+    ghostWorld.setBlock(0, i, 0, placement.parts[i]);
+  }
+  const geometry = ghostWorld.geometryFor(ghostWorld.chunks.get('0,0'));
+  if (!geometry) return null;
+  const edges = new THREE.EdgesGeometry(geometry, 25);
+  const data = { geometry, edges };
+  ghostCache.set(key, data);
+  return data;
+}
+
+function updateGhost(placement) {
+  if (!ghostPreviewSetting || !placement || !ghostGroup) { hideGhost(); return; }
+  const data = ghostData(placement);
+  if (!data) { hideGhost(); return; }
+  if (ghostMesh.geometry !== data.geometry) ghostMesh.geometry = data.geometry;
+  if (ghostLine.geometry !== data.edges) ghostLine.geometry = data.edges;
+  ghostGroup.position.set(placement.x, placement.y, placement.z);
+  ghostGroup.visible = true;
+  ghostMat.color.set(placement.block.color || '#9fe8ff').lerp(GHOST_WHITE, 0.25);
 }
 
 function spawnBurst(x, y, z, rgb, count = 12, power = 1) {
@@ -681,6 +750,7 @@ function updateTarget(dt) {
     target = null;
     miningHeld = false;
     highlight.visible = false;
+    hideGhost();
     hud.setMineProgress(0);
     return;
   }
@@ -690,6 +760,7 @@ function updateTarget(dt) {
 
   if (!target) {
     highlight.visible = false;
+    hideGhost();
     mineProgress = 0;
     mineKey = '';
     hud.setMineProgress(0);
@@ -700,11 +771,13 @@ function updateTarget(dt) {
   if (!id) {
     target = null;
     highlight.visible = false;
+    hideGhost();
     return;
   }
 
   highlight.visible = true;
   highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
+  updateGhost(ghostPreviewSetting ? placementFor(target) : null);
 
   const block = BLOCKS[id];
   const mining = miningHeld || padMining;
@@ -776,49 +849,46 @@ function breakBlock(t, id) {
   dirtySave = true;
 }
 
+function placementFor(hit) {
+  const x = hit.x + hit.nx;
+  const y = hit.y + hit.ny;
+  const z = hit.z + hit.nz;
+  if (y < 0 || y >= HEIGHT) return null;
+
+  const blockId = hud.loadout[hud.selected];
+  if (!blockId) return null;
+  const block = BLOCKS[blockId];
+  const placeId = block.variants
+    ? block.variants[Math.round(player.yaw / (Math.PI / 2)) & 3]
+    : block.id;
+  const def = BLOCKS[placeId];
+  const parts = def.stack
+    ? def.stack.slice()
+    : def.upperVariant
+      ? [placeId, def.upperVariant]
+      : [placeId];
+
+  for (let i = 0; i < parts.length; i++) {
+    if (y + i >= HEIGHT) return null;
+    if (world.getBlock(x, y + i, z)) return null;
+    if (BLOCKS[parts[i]].solid !== false && blockIntersectsPlayer(x, y + i, z)) return null;
+  }
+  return { x, y, z, block, placeId, parts };
+}
+
 function placeBlock() {
   if (!entered || inputLocked || placeCooldown > 0) return;
   camera.getWorldDirection(dir);
   const hit = world.raycast(camera.position, dir, REACH);
   if (!hit) return;
 
-  const x = hit.x + hit.nx;
-  const y = hit.y + hit.ny;
-  const z = hit.z + hit.nz;
-  if (y < 0 || y >= HEIGHT) return;
-  if (world.getBlock(x, y, z)) return;
-
-  const blockId = hud.loadout[hud.selected];
-  if (!blockId) { hud.toast('Empty hotbar slot'); return; }
-  const block = BLOCKS[blockId];
-  const placeId = block.variants
-    ? block.variants[Math.round(player.yaw / (Math.PI / 2)) & 3]
-    : block.id;
-  const placeDef = BLOCKS[placeId];
-  const stackIds = placeDef.stack;
-  if (stackIds) {
-    for (let i = 1; i < stackIds.length; i++) {
-      if (y + i >= HEIGHT || world.getBlock(x, y + i, z)) return;
-      if (BLOCKS[stackIds[i]].solid !== false && blockIntersectsPlayer(x, y + i, z)) return;
-    }
-    if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
-    for (let i = 0; i < stackIds.length; i++) {
-      if (!world.setBlock(x, y + i, z, stackIds[i])) {
-        for (let j = 0; j < i; j++) world.setBlock(x, y + j, z, 0);
-        return;
-      }
-    }
-  } else {
-    const upperId = placeDef.upperVariant;
-    if (upperId) {
-      if (y + 1 >= HEIGHT || world.getBlock(x, y + 1, z)) return;
-      if (BLOCKS[upperId].solid !== false && blockIntersectsPlayer(x, y + 1, z)) return;
-    }
-    if (placeDef.solid !== false && blockIntersectsPlayer(x, y, z)) return;
-
-    if (!world.setBlock(x, y, z, placeId)) return;
-    if (upperId && !world.setBlock(x, y + 1, z, upperId)) {
-      world.setBlock(x, y, z, 0);
+  if (!hud.loadout[hud.selected]) { hud.toast('Empty hotbar slot'); return; }
+  const placement = placementFor(hit);
+  if (!placement) return;
+  const { x, y, z, block, parts } = placement;
+  for (let i = 0; i < parts.length; i++) {
+    if (!world.setBlock(x, y + i, z, parts[i])) {
+      for (let j = 0; j < i; j++) world.setBlock(x, y + j, z, 0);
       return;
     }
   }

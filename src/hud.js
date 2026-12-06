@@ -18,6 +18,7 @@ export class HUD {
     this.coordsOn = false;
     this.autoStepOn = true;
     this.fogDistance = 120;
+    this.ghostOn = true;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -60,6 +61,7 @@ export class HUD {
       weatherSeg: document.getElementById('weatherSeg'),
       flyBtn: document.getElementById('flyBtn'),
       autoStepBtn: document.getElementById('autoStepBtn'),
+      ghostBtn: document.getElementById('ghostBtn'),
       fogRange: document.getElementById('fogRange'),
       fogValue: document.getElementById('fogValue'),
       coordsBtn: document.getElementById('coordsBtn'),
@@ -606,6 +608,11 @@ export class HUD {
       this.el.autoStepBtn.setAttribute('aria-pressed', String(this.autoStepOn));
       this.o.onAutoStep?.(this.autoStepOn);
     });
+    this.el.ghostBtn.addEventListener('click', () => {
+      this.ghostOn = !this.ghostOn;
+      this.el.ghostBtn.setAttribute('aria-pressed', String(this.ghostOn));
+      this.o.onGhostPreview?.(this.ghostOn);
+    });
     this.el.fogRange.addEventListener('input', () => {
       const v = Number(this.el.fogRange.value);
       this.fogDistance = v;
@@ -683,6 +690,11 @@ export class HUD {
   setAutoStep(on) {
     this.autoStepOn = on;
     this.el.autoStepBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  setGhostPreview(on) {
+    this.ghostOn = on;
+    this.el.ghostBtn.setAttribute('aria-pressed', String(on));
   }
 
   setFogDistance(v) {
