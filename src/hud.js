@@ -152,7 +152,7 @@ export class HUD {
       if (block) {
         if (img.getAttribute('src') !== iconUrl(block.icon)) img.src = iconUrl(block.icon);
         img.classList.remove('hidden');
-        count.textContent = this.inv?.[id] > 999 ? '999+' : String(this.inv?.[id] ?? 0);
+        count.textContent = '∞';
         slot.title = block.name;
         slot.setAttribute('aria-label', `${block.name}, slot ${i + 1}`);
       } else {
@@ -234,9 +234,8 @@ export class HUD {
     if (!this.el.blockGrid) return;
     this.el.blockGrid.querySelectorAll('.bp-item').forEach((tile) => {
       const id = Number(tile.dataset.block);
-      const n = this.inv?.[id] ?? 0;
-      tile.querySelector('.bp-count').textContent = n > 999 ? '999+' : String(n);
-      tile.classList.toggle('empty', n <= 0);
+      tile.querySelector('.bp-count').textContent = '∞';
+      tile.classList.remove('empty');
     });
   }
 

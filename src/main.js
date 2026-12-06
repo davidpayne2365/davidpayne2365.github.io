@@ -559,8 +559,6 @@ function breakBlock(t, id) {
   const block = BLOCKS[id];
   if (!block || block.breakable === false) return;
   if (!world.setBlock(t.x, t.y, t.z, 0)) return;
-  inv[id] = Math.min(999, (inv[id] || 0) + 1);
-  hud.setInventory(inv);
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(t.x + 0.5, t.y + 0.5, t.z + 0.5, color, 14, 1);
   audio.dig((color[0] + color[1] + color[2]) / 3);
@@ -583,19 +581,9 @@ function placeBlock() {
   const blockId = hud.loadout[hud.selected];
   if (!blockId) { hud.toast('Empty hotbar slot'); return; }
   const block = BLOCKS[blockId];
-  if ((inv[block.id] || 0) <= 0) {
-    const now = performance.now();
-    if (now > emptyPlaceToastAt) {
-      emptyPlaceToastAt = now + 2000;
-      hud.toast(`No ${block.name} left — mine some first`);
-    }
-    return;
-  }
   if (blockIntersectsPlayer(x, y, z)) return;
 
   if (!world.setBlock(x, y, z, block.id)) return;
-  inv[block.id] -= 1;
-  hud.setInventory(inv);
   const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
   spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);
   audio.place();
