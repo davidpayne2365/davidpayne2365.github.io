@@ -499,7 +499,6 @@ export class World {
       }
     }
     this.queue = this.queue.filter((ch) => this.chunks.get(KEY(ch.cx, ch.cz)) === ch && !ch.built);
-    if (this.lightDirty) this.recomputeBlockLight();
   }
 
   update(pos, budget = 3) {
@@ -522,6 +521,7 @@ export class World {
       this.buildMesh(ch);
       built++;
     }
+    if (this.lightDirty) this.recomputeBlockLight();
   }
 
   /* ───────────────────────── interaction ───────────────────────── */
