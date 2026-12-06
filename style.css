@@ -819,6 +819,7 @@ kbd {
   overflow: hidden;
 }
 .bp-item:hover { background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.18); }
+.bp-item.pad-focus { outline: 2px solid var(--gold); outline-offset: 2px; background: rgba(255,216,114,.12); }
 .bp-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; pointer-events: none; }
 .bp-name {
   font-size: 8.5px;

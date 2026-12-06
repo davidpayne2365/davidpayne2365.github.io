@@ -21,6 +21,7 @@ export class HUD {
     this.resetArmed = false;
     this.panelOpen = false;
     this.bpCategory = null;
+    this.panelFocus = 0;
     this.dragPress = null;
     this.ghost = null;
     this._resetTimer = 0;
@@ -252,8 +253,50 @@ export class HUD {
     this.panelOpen = open;
     this.el.blockPanel.classList.toggle('hidden', !open);
     this.el.blocksBtn.classList.toggle('active', open);
-    if (open) this.renderPanel();
-    else this.cancelDrag();
+    if (open) { this.renderPanel(); this.panelFocus = 0; this.markPanelFocus(); }
+    else { this.cancelDrag(); this.clearPanelFocus(); }
+  }
+
+  clearPanelFocus() {
+    this.el.blockGrid.querySelectorAll('.pad-focus').forEach((x) => x.classList.remove('pad-focus'));
+    this.panelFocus = -1;
+  }
+
+  markPanelFocus() {
+    const tiles = [...this.el.blockGrid.querySelectorAll('.bp-item')];
+    if (!tiles.length) return;
+    if (this.panelFocus < 0) this.panelFocus = 0;
+    this.panelFocus = Math.max(0, Math.min(tiles.length - 1, this.panelFocus));
+    tiles.forEach((t, i) => t.classList.toggle('pad-focus', i === this.panelFocus));
+    tiles[this.panelFocus].scrollIntoView({ block: 'nearest' });
+  }
+
+  movePanelFocus(dx, dy) {
+    const tiles = [...this.el.blockGrid.querySelectorAll('.bp-item')];
+    if (!tiles.length) return;
+    let cols = 5;
+    try { cols = getComputedStyle(this.el.blockGrid).gridTemplateColumns.split(' ').length || 5; } catch { /* ignore */ }
+    let i = this.panelFocus < 0 ? 0 : this.panelFocus + dx + dy * cols;
+    i = Math.max(0, Math.min(tiles.length - 1, i));
+    this.panelFocus = i;
+    this.markPanelFocus();
+  }
+
+  panelCategory(dir) {
+    const cats = this.bpCategories || [];
+    if (!cats.length) return;
+    const at = cats.indexOf(this.bpCategory);
+    this.bpCategory = cats[(at + dir + cats.length) % cats.length];
+    this.el.blockCats.querySelectorAll('.bp-cat').forEach((x) => x.classList.toggle('on', x.dataset.cat === this.bpCategory));
+    this.renderPanel();
+    this.panelFocus = 0;
+    this.markPanelFocus();
+  }
+
+  activatePanelFocus() {
+    const tiles = [...this.el.blockGrid.querySelectorAll('.bp-item')];
+    const tile = tiles[this.panelFocus];
+    if (tile) this.assignToSelected(Number(tile.dataset.block));
   }
 
   bindBlockPanel() {

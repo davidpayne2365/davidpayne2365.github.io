@@ -766,7 +766,7 @@ function pollGamepad(dt) {
 
   if (!padAnnounced) {
     padAnnounced = true;
-    hud.toast('Xbox controller connected · A jump · X/RT mine · B/LT place · Y fly · Start menu', 4500);
+    hud.toast('Xbox controller connected · A jump · RT mine · B/LT place · X palette · Y fly', 4500);
   }
 
   if (!entered) {
@@ -792,11 +792,45 @@ function pollGamepad(dt) {
     return;
   }
 
+  if (hud.panelOpen) {
+    if (edge(2) || edge(1) || edge(9) || edge(8)) {
+      hud.setPanelOpen(false);
+    } else if (edge(4)) {
+      hud.panelCategory(-1);
+    } else if (edge(5)) {
+      hud.panelCategory(1);
+    } else if (edge(12)) {
+      hud.movePanelFocus(0, -1);
+    } else if (edge(13)) {
+      hud.movePanelFocus(0, 1);
+    } else if (edge(14)) {
+      hud.movePanelFocus(-1, 0);
+    } else if (edge(15)) {
+      hud.movePanelFocus(1, 0);
+    } else if (edge(0)) {
+      hud.activatePanelFocus();
+    }
+    padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
+    padInput.sprint = false; padInput.sneak = false;
+    padMining = false; placeHeldPad = false;
+    padPrev = buttons; prevLt = lt;
+    return;
+  }
+
   if (edge(9) || edge(8)) {
     hud.setMenuOpen(true);
     menuFocus = -1;
     padMining = false;
     placeHeldPad = false;
+    padPrev = buttons; prevLt = lt;
+    return;
+  }
+
+  if (edge(2)) {
+    hud.setPanelOpen(true);
+    padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
+    padInput.sprint = false; padInput.sneak = false;
+    padMining = false; placeHeldPad = false;
     padPrev = buttons; prevLt = lt;
     return;
   }
@@ -814,7 +848,7 @@ function pollGamepad(dt) {
   if (edge(5) || edge(15)) cycleHotbar(1);
   placeHeldPad = !!buttons[1] || lt > 0.3;
   if (edge(1) || (lt > 0.3 && prevLt <= 0.3)) placeBlock();
-  padMining = !!buttons[2] || rt > 0.3;
+  padMining = rt > 0.3;
 
   padPrev = buttons;
   prevLt = lt;
