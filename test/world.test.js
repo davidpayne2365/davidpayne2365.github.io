@@ -4,7 +4,7 @@ import { World, CHUNK, HEIGHT, SURFACE, defaultId } from '../src/world.js';
 import { Player } from '../src/player.js';
 import { Sky } from '../src/sky.js';
 import { getWorld } from '../src/worlds.js';
-import { WATER, LEAVES, HOTBAR } from '../src/blocks.js';
+import { WATER, LEAVES, HOTBAR, BLOCKS } from '../src/blocks.js';
 import { createWaterMaterial } from '../src/water.js';
 
 const scene = new THREE.Scene();
@@ -168,6 +168,13 @@ sky.setNightVariant(2); // Moonrise
 sky.update(0.016, camera, { timeOfDay: 0.5, mode: 'auto' });
 assert.ok(sky.uniforms.moonSize.value > 1.2, 'larger moon');
 sky.setNightVariant(0);
+
+console.log('· uniform block breaking');
+const breakTimes = BLOCKS.filter((b) => b.id > 0 && b.breakable !== false).map((b) => b.hardness);
+assert.ok(breakTimes.length >= 10, 'breakable blocks');
+assert.ok(breakTimes.every((h) => h === 0.6), 'all blocks take 0.6s');
+assert.equal(BLOCKS[10].hardness, Infinity, 'bedrock unbreakable');
+assert.equal(BLOCKS[12].hardness, Infinity, 'water unbreakable');
 
 console.log('· valley world');
 assert.equal(HOTBAR.length, 10, 'ten hotbar slots');
