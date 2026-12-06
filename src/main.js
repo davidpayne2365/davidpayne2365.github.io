@@ -47,6 +47,8 @@ let mouseFallback = null;
 let lastJumpTap = 0;
 let wakeLock = null;
 let padIndex = null, padPrev = [], padMining = false, prevLt = 0, padAnnounced = false;
+let placeHeldTouch = false, placeHeldMouse = false, placeHeldPad = false;
+let emptyPlaceToastAt = 0;
 let lastWheel = 0, menuFocus = -1;
 const padInput = { forward: 0, strafe: 0, jump: false, sprint: false, sneak: false };
 
@@ -70,6 +72,8 @@ let pCursor = 0;
 hud = new HUD({
   onSelect: selectSlot,
   onPlace: placeBlock,
+  onPlaceStart: () => { placeHeldTouch = true; },
+  onPlaceEnd: () => { placeHeldTouch = false; },
   onMineStart: () => { miningHeld = true; },
   onMineEnd: () => { miningHeld = false; },
   onJump: onJumpPress,
@@ -78,6 +82,9 @@ hud = new HUD({
     if (open) {
       miningHeld = false;
       padMining = false;
+      placeHeldTouch = false;
+      placeHeldMouse = false;
+      placeHeldPad = false;
       mineProgress = 0;
       menuFocus = -1;
       try { document.exitPointerLock?.(); } catch { /* ignore */ }
@@ -428,6 +435,10 @@ function loop(now) {
 
   world.update(player.pos, 3);
   placeCooldown = Math.max(0, placeCooldown - dt);
+  if (entered && !inputLocked && placeCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
+    placeBlock();
+    if (placeCooldown <= 0) placeCooldown = 0.14;
+  }
   updateTarget(dt);
   updateParticles(dt);
 
@@ -556,7 +567,11 @@ function placeBlock() {
 
   const block = HOTBAR[hud.selected];
   if ((inv[block.id] || 0) <= 0) {
-    hud.toast(`No ${block.name} left — mine some first`);
+    const now = performance.now();
+    if (now > emptyPlaceToastAt) {
+      emptyPlaceToastAt = now + 2000;
+      hud.toast(`No ${block.name} left — mine some first`);
+    }
     return;
   }
   if (blockIntersectsPlayer(x, y, z)) return;
@@ -669,6 +684,7 @@ function pollGamepad(dt) {
     padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
     padInput.sprint = false; padInput.sneak = false;
     padMining = false; prevLt = 0; padPrev = [];
+    placeHeldPad = false;
     return;
   }
   const buttons = gp.buttons.map((b) => !!b.pressed || (b.value || 0) > 0.5);
@@ -706,6 +722,7 @@ function pollGamepad(dt) {
       clickMenuFocus();
     }
     padMining = false;
+    placeHeldPad = false;
     padPrev = buttons; prevLt = lt;
     return;
   }
@@ -714,6 +731,7 @@ function pollGamepad(dt) {
     hud.setMenuOpen(true);
     menuFocus = -1;
     padMining = false;
+    placeHeldPad = false;
     padPrev = buttons; prevLt = lt;
     return;
   }
@@ -729,6 +747,7 @@ function pollGamepad(dt) {
   if (edge(3)) setFly(!player.flying);
   if (edge(4) || edge(14)) cycleHotbar(-1);
   if (edge(5) || edge(15)) cycleHotbar(1);
+  placeHeldPad = !!buttons[1] || lt > 0.3;
   if (edge(1) || (lt > 0.3 && prevLt <= 0.3)) placeBlock();
   padMining = !!buttons[2] || rt > 0.3;
 
@@ -751,7 +770,7 @@ function bindInput() {
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  window.addEventListener('blur', () => { keys.clear(); hud.releaseAll?.(); });
+  window.addEventListener('blur', () => { keys.clear(); hud.releaseAll?.(); miningHeld = false; padMining = false; placeHeldMouse = false; placeHeldPad = false; });
 
   // Mouse wheel / trackpad: cycle the 10-slot hotbar.
   window.addEventListener('wheel', (e) => {
@@ -779,6 +798,7 @@ function bindInput() {
       padAnnounced = false;
       prevLt = 0;
       padMining = false;
+      placeHeldPad = false;
       padInput.forward = 0; padInput.strafe = 0; padInput.jump = false;
       padInput.sprint = false; padInput.sneak = false;
       hud.toast('Controller disconnected', 1800);
@@ -790,6 +810,7 @@ function bindInput() {
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas) {
       miningHeld = false;
+      placeHeldMouse = false;
       mineProgress = 0;
     } else {
       if (mouseFallback) {
@@ -811,10 +832,11 @@ function bindInput() {
     if (isTouch || !entered || inputLocked) return;
     if (document.pointerLockElement !== canvas) return;
     if (e.button === 0) miningHeld = true;
-    if (e.button === 2) { placeBlock(); e.preventDefault(); }
+    if (e.button === 2) { placeHeldMouse = true; placeBlock(); e.preventDefault(); }
   });
   document.addEventListener('mouseup', (e) => {
     if (e.button === 0) miningHeld = false;
+    if (e.button === 2) placeHeldMouse = false;
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -842,7 +864,7 @@ function bindInput() {
         return;
       }
       if (e.button === 0) miningHeld = true;
-      if (e.button === 2) { placeBlock(); e.preventDefault(); }
+      if (e.button === 2) { placeHeldMouse = true; placeBlock(); e.preventDefault(); }
       return;
     }
 

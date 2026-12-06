@@ -129,6 +129,18 @@ player.vel.y = 0;
 for (let i = 0; i < 60; i++) player.update(1 / 60, { ...zero, jump: true });
 assert.ok(player.pos.y > SURFACE + 3, 'flies up');
 
+player.flying = false;
+player.respawn();
+for (let i = 0; i < 60; i++) player.update(1 / 60, zero);
+let hops = 0, airborne = false;
+for (let i = 0; i < 360; i++) {
+  player.update(1 / 60, { ...zero, jump: true });
+  const up = player.vel.y > 0.5;
+  if (up && !airborne) hops++;
+  airborne = up;
+}
+assert.ok(hops >= 2, 'holding jump keeps hopping');
+
 console.log('· living sky');
 const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 1000);
 camera.position.set(0, 10, 0);

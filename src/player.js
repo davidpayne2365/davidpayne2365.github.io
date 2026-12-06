@@ -116,7 +116,8 @@ export class Player {
       this.vel.y = Math.max(-3.5, Math.min(4.2, this.vel.y));
       this.onGround = false;
     } else {
-      if (input.jump && !this._prevJump && this.onGround) {
+      // Holding jump keeps hopping as soon as the feet touch the ground.
+      if (input.jump && this.onGround) {
         this.vel.y = JUMP;
         this.onGround = false;
       }

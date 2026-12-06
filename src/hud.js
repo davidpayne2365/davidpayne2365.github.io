@@ -234,11 +234,22 @@ export class HUD {
     mine.addEventListener('pointercancel', endMine);
     mine.addEventListener('lostpointercapture', endMine);
 
+    const endPlace = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      place.classList.remove('held');
+      this.o.onPlaceEnd?.();
+    };
     place.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      place.classList.add('held');
+      place.setPointerCapture?.(e.pointerId);
+      this.o.onPlaceStart?.();
       this.o.onPlace?.();
     });
+    place.addEventListener('pointerup', endPlace);
+    place.addEventListener('pointercancel', endPlace);
+    place.addEventListener('lostpointercapture', endPlace);
 
     const jumpDown = (e) => {
       e.preventDefault();
@@ -281,6 +292,7 @@ export class HUD {
 
     this.releaseAll = () => {
       endMine();
+      endPlace();
       jumpUp();
       downEnd();
       this.input.forward = 0; this.input.strafe = 0; this.input.sprint = false; this.input.jump = false; this.input.sneak = false;
