@@ -40,6 +40,9 @@ export class World {
     this.radius = radius;
     this.generator = generator;
     this.waterMaterial = waterMaterial;
+    this.waterMaterials = waterMaterial instanceof THREE.Material
+      ? { [WATER]: waterMaterial }
+      : (waterMaterial || {});
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
     this.dirty = new Set();
@@ -69,7 +72,7 @@ export class World {
     }
     const edits = this.editsByChunk.get(key);
     if (edits) for (const [idx, id] of edits) data[idx] = id;
-    ch = { cx, cz, data, mesh: null, waterMesh: null, built: false, queued: false, dirty: false };
+    ch = { cx, cz, data, mesh: null, waterMesh: null, waterMeshes: [], built: false, queued: false, dirty: false };
     this.chunks.set(key, ch);
     return ch;
   }
@@ -278,25 +281,24 @@ export class World {
     return g;
   }
 
-  waterGeometryFor(ch) {
+  waterGeometryFor(ch, waterId = null) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const positions = [], normals = [], tints = [], indices = [];
+    const positions = [], normals = [], indices = [];
     let vcount = 0;
     for (let y = 0; y < HEIGHT; y++) {
       const yOff = y * CS2;
       for (let z = 0; z < CHUNK; z++) {
         for (let x = 0; x < CHUNK; x++) {
-          const waterId = data[x + z * CHUNK + yOff];
-          if (!BLOCKS[waterId]?.water) continue;
+          const cellId = data[x + z * CHUNK + yOff];
+          if (!BLOCKS[cellId]?.water) continue;
+          if (waterId != null && cellId !== waterId) continue;
           const wx = ox + x, wz = oz + z;
           const above = this.getBlock(wx, y + 1, wz);
           if (above !== 0) continue;
-          const tint = BLOCKS[waterId].waterTint || [0.08, 0.38, 0.58];
           const yy = y + 1;
           positions.push(wx, yy, wz + 1, wx + 1, yy, wz + 1, wx + 1, yy, wz, wx, yy, wz);
           normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-          for (let k = 0; k < 4; k++) tints.push(tint[0], tint[1], tint[2]);
           indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
           vcount += 4;
         }
@@ -306,7 +308,6 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    g.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 3));
     g.setIndex(indices);
     g.computeBoundingSphere();
     return g;
@@ -318,11 +319,17 @@ export class World {
       ch.mesh.geometry.dispose();
       ch.mesh = null;
     }
-    if (ch.waterMesh) {
+    if (ch.waterMeshes?.length) {
+      for (const mesh of ch.waterMeshes) {
+        this.scene.remove(mesh);
+        mesh.geometry.dispose();
+      }
+    } else if (ch.waterMesh) {
       this.scene.remove(ch.waterMesh);
       ch.waterMesh.geometry.dispose();
-      ch.waterMesh = null;
     }
+    ch.waterMeshes = [];
+    ch.waterMesh = null;
     const g = this.geometryFor(ch);
     ch.dirty = false;
     if (g) {
@@ -333,16 +340,17 @@ export class World {
       this.scene.add(mesh);
       ch.mesh = mesh;
     }
-    if (this.waterMaterial) {
-      const wg = this.waterGeometryFor(ch);
-      if (wg) {
-        const wm = new THREE.Mesh(wg, this.waterMaterial);
-        wm.matrixAutoUpdate = false;
-        wm.frustumCulled = true;
-        wm.renderOrder = 4;
-        this.scene.add(wm);
-        ch.waterMesh = wm;
-      }
+    for (const [id, material] of Object.entries(this.waterMaterials)) {
+      if (!material) continue;
+      const wg = this.waterGeometryFor(ch, Number(id));
+      if (!wg) continue;
+      const wm = new THREE.Mesh(wg, material);
+      wm.matrixAutoUpdate = false;
+      wm.frustumCulled = true;
+      wm.renderOrder = 4;
+      this.scene.add(wm);
+      ch.waterMeshes.push(wm);
+      if (!ch.waterMesh) ch.waterMesh = wm;
     }
     ch.built = true;
   }
@@ -380,11 +388,14 @@ export class World {
           ch.mesh.geometry.dispose();
           ch.mesh = null;
         }
-        if (ch.waterMesh) {
-          this.scene.remove(ch.waterMesh);
-          ch.waterMesh.geometry.dispose();
-          ch.waterMesh = null;
+        if (ch.waterMeshes?.length) {
+          for (const mesh of ch.waterMeshes) {
+            this.scene.remove(mesh);
+            mesh.geometry.dispose();
+          }
         }
+        ch.waterMeshes = [];
+        ch.waterMesh = null;
         ch.built = false;
         ch.queued = false;
         if (d > r + 5 && !this.editsByChunk.has(key)) this.chunks.delete(key);

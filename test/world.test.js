@@ -207,8 +207,6 @@ waterBlocks.forEach((b, i) => poolWorld.setBlock(2 + i, 20, 2, b.id));
 const poolChunk = poolWorld.chunks.get('0,0');
 const poolGeo = poolWorld.waterGeometryFor(poolChunk);
 assert.ok(poolGeo && poolGeo.index.count > 0, 'pool water surface geometry');
-const poolTint = poolGeo.getAttribute('tint');
-assert.ok(poolTint && poolTint.count === poolGeo.getAttribute('position').count, 'water tint attribute');
 assert.equal(poolGeo.index.count / 6, 3, 'three water surfaces');
 for (let i = 0; i < waterBlocks.length; i++) {
   assert.equal(poolWorld.isWater(2 + i, 20, 2), true, 'pool water detected');

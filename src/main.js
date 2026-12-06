@@ -55,7 +55,7 @@ const PLACE_HOLD_INTERVAL = 0.28;    // seconds between repeated placements whil
 const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
-let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat;
+let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat, waterMats = null;
 let particles, highlight, glowField;
 let glowTime = 0;
 let entered = false, inputLocked = false;
@@ -230,8 +230,13 @@ async function boot() {
       hud.setProgress(0.33 + p * 0.5, 'Bringing in the sky…');
     });
 
-    waterMat = createWaterMaterial();
-    world = new World(scene, worldMat, 6, worldDef, waterMat);
+    waterMats = {};
+    for (const id of [12, 155, 156, 157]) {
+      const def = BLOCKS[id];
+      if (def) waterMats[id] = createWaterMaterial(def.waterTint);
+    }
+    waterMat = waterMats[12];
+    world = new World(scene, worldMat, 6, worldDef, waterMats);
     buildGlowField(worldDef.glowPoints || []);
     player = new Player(world);
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
@@ -728,7 +733,7 @@ function loop(now) {
   lastWeather = w;
   lastEnv = env;
   applyLighting(env);
-  waterMat.uniforms.uTime.value += dt;
+  for (const mat of Object.values(waterMats || {})) mat.uniforms.uTime.value += dt;
   worldMat.uniforms.uTime.value += dt;
   glowTime += dt;
   if (glowField) glowField.material.size = 2.35 + Math.sin(glowTime * 1.7) * 0.28;
@@ -773,8 +778,8 @@ function applyLighting(env) {
   const fogFar = fogOff ? 1000001 : fogDistanceSetting + 45;
   u.uFogNear.value = fogNear;
   u.uFogFar.value = fogFar;
-  const w = waterMat?.uniforms;
-  if (w) {
+  for (const mat of Object.values(waterMats || {})) {
+    const w = mat.uniforms;
     w.uSunDir.value.copy(env.lightDir);
     w.uSunColor.value.copy(env.sunColor);
     w.uAmbColor.value.copy(env.ambColor);
