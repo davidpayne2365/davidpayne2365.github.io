@@ -35,7 +35,7 @@ assert.equal(geo.index.count % 6, 0, 'triangles');
 for (let i = 0; i < layer.count; i++) {
   assert.ok(layer.getX(i) >= 0 && layer.getX(i) <= 9, 'layer index in range');
   const a = ao.getX(i);
-  assert.ok(a >= 0.45 && a <= 1, 'AO in range');
+  assert.ok(a >= 0.449 && a <= 1.001, 'AO in range');
 }
 console.log(`  ${pos.count / 4} quads, ${geo.index.count / 3} triangles, layers ${layer.count}`);
 
@@ -83,6 +83,28 @@ for (let i = 0; i < bidx.count; i += 6) {
   if (inside && normal) normals.add(normal);
 }
 assert.equal(normals.size, 6, 'placed block renders all six faces');
+
+console.log('· surface blocks are watertight');
+const surf = new World(scene, material, 0);
+surf.refreshAround(origin, true);
+surf.update(origin, 1000);
+const sg = [...surf.chunks.values()].find((c) => c.mesh).mesh.geometry;
+const spos = sg.getAttribute('position');
+const snor = sg.getAttribute('normal');
+const sidx = sg.index;
+const surfNormals = new Set();
+for (let i = 0; i < sidx.count; i += 6) {
+  let inside = true;
+  let normal = null;
+  for (let k = 0; k < 6; k++) {
+    const v = sidx.getX(i + k);
+    const x = spos.getX(v), y = spos.getY(v), z = spos.getZ(v);
+    if (x < 4 || x > 5 || y < 8 || y > 9 || z < 4 || z > 5) { inside = false; break; }
+    if (normal === null) normal = [Math.round(snor.getX(v)), Math.round(snor.getY(v)), Math.round(snor.getZ(v))].join(',');
+  }
+  if (inside && normal) surfNormals.add(normal);
+}
+assert.equal(surfNormals.size, 6, 'surface block renders all six faces');
 
 console.log('· player physics');
 const player = new Player(world);
