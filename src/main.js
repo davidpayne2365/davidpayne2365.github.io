@@ -369,10 +369,11 @@ function loop(now) {
     storm: w.storm,
     snow: w.snow,
     flash: w.flash,
+    rain: w.rain,
   });
   lastWeather = w;
   lastEnv = env;
-  applyLighting(env, w);
+  applyLighting(env);
 
   world.update(player.pos, 3);
   placeCooldown = Math.max(0, placeCooldown - dt);
@@ -391,18 +392,19 @@ function statusData(w = lastWeather, env = lastEnv) {
   return {
     timeOfDay,
     weather: w || { label: 'Clear', rain: 0, storm: 0, snow: 0 },
-    night: env ? env.weights.z > 0.55 : false,
+    night: env ? env.night > 0.5 : false,
     pos: player?.pos,
     blocks: world?.blockChanges || 0,
   };
 }
 
-function applyLighting(env, w) {
+function applyLighting(env) {
+  // DaySky already folds weather and lightning into these colours.
   const u = worldMat.uniforms;
   u.uSunDir.value.copy(env.lightDir);
-  u.uSunColor.value.copy(env.sunColor).multiplyScalar((1 - w.storm * 0.42) * (1 + w.flash * 2.4));
-  u.uAmbColor.value.copy(env.ambColor).multiplyScalar((1 - w.storm * 0.2) * (1 + w.flash * 1.7));
-  u.uFogColor.value.copy(env.fogColor).lerp(WHITE, w.flash * 0.16);
+  u.uSunColor.value.copy(env.sunColor);
+  u.uAmbColor.value.copy(env.ambColor);
+  u.uFogColor.value.copy(env.fogColor);
   u.uFogNear.value = env.fogNear;
   u.uFogFar.value = env.fogFar;
 }
