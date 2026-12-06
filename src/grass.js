@@ -6,8 +6,8 @@ import { BLOCKS } from './blocks.js';
 
 const HEIGHT = 64;
 const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
-const MAX_BLADES = 30000;
-const RADIUS = 30;
+const MAX_BLADES = 60000;
+const RADIUS = 26;
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -17,20 +17,29 @@ function hash(x, z, k) {
 function bladeGeometry() {
   const SEG = 4;
   const positions = [], normals = [], uvs = [], indices = [];
-  for (let i = 0; i <= SEG; i++) {
-    const t = i / SEG;
-    const half = 0.5 * Math.pow(1 - t, 0.78);
-    const z = Math.sin(t * Math.PI * 0.5) * 0.06;
-    for (const side of [-1, 1]) {
-      positions.push(side * half, t, z);
-      normals.push(0, 0.15, 1);
-      uvs.push(side > 0 ? 1 : 0, t);
+  const wing = (rotate) => {
+    const base = positions.length / 3;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const half = 0.5 * Math.pow(1 - t, 0.78);
+      const curve = Math.sin(t * Math.PI * 0.5) * 0.06;
+      for (const side of [-1, 1]) {
+        const x = side * half;
+        const z = curve;
+        const px = rotate ? z : x;
+        const pz = rotate ? -x : z;
+        positions.push(px, t, pz);
+        normals.push(rotate ? 1 : 0, 0.15, rotate ? 0 : 1);
+        uvs.push(side > 0 ? 1 : 0, t);
+      }
     }
-  }
-  for (let i = 0; i < SEG; i++) {
-    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-    indices.push(a, b, c, b, d, c);
-  }
+    for (let i = 0; i < SEG; i++) {
+      const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+  };
+  wing(false);
+  wing(true);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -113,8 +122,8 @@ void main() {
   vec3 n = normalize(vNormal);
   float ndl = max(dot(n, uSunDir), 0.0);
   float back = pow(max(dot(-n, uSunDir), 0.0), 2.0) * 0.38;
-  vec3 base = vTint * (0.24 + 0.32 * vH);
-  vec3 tip = vTint * (0.86 + 0.30 * vH);
+  vec3 base = vTint * (0.46 + 0.30 * vH);
+  vec3 tip = vTint * (1.00 + 0.24 * vH);
   vec3 col = mix(base, tip, smoothstep(0.08, 1.0, vH));
   col *= uAmbColor * 0.78 + uSunColor * (ndl * 0.85 + back);
   float fog = smoothstep(uFogNear, uFogFar, vFog);
@@ -163,25 +172,27 @@ void main() {
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const palettes = [
-      [0.18, 0.37, 0.13], [0.22, 0.44, 0.15], [0.27, 0.48, 0.17],
-      [0.31, 0.50, 0.18], [0.38, 0.45, 0.18], [0.30, 0.42, 0.14],
+      [0.30, 0.49, 0.18], [0.36, 0.56, 0.21], [0.41, 0.60, 0.23],
+      [0.27, 0.45, 0.16], [0.48, 0.55, 0.23], [0.33, 0.51, 0.17],
+      [0.52, 0.57, 0.26],
     ];
     for (let x = x0; x <= x1 && n < MAX_BLADES; x++) {
       for (let z = z0; z <= z1 && n < MAX_BLADES; z++) {
         const top = this.topAt(x, z, pos.y);
         if (top < 0) continue;
-        const count = 3 + Math.floor(hash(x, z, 1) * 4);
+        const count = 9 + Math.floor(hash(x, z, 1) * 6);
         const clumpAngle = hash(x, z, 2) * Math.PI * 2;
-        const clumpR = 0.06 + hash(x, z, 3) * 0.25;
+        const clumpR = 0.05 + hash(x, z, 3) * 0.28;
         for (let k = 0; k < count && n < MAX_BLADES; k++) {
           const r1 = hash(x, z, 10 + k);
           const r2 = hash(x, z, 30 + k);
           const r3 = hash(x, z, 50 + k);
-          const angle = clumpAngle + (r1 - 0.5) * 1.7;
-          const radius = clumpR + r2 * 0.22;
-          let height = 0.40 + r3 * 0.85;
-          if (r1 > 0.91) height = 1.25 + r2 * 0.65;
-          const width = 0.032 + r2 * 0.042;
+          const twin = k % 2;
+          const angle = clumpAngle + twin * Math.PI + (r1 - 0.5) * 1.25;
+          const radius = clumpR + r2 * 0.17;
+          let height = 0.16 + r3 * 0.42;
+          if (r1 > 0.94) height = 0.62 + r2 * 0.26;
+          const width = 0.012 + r2 * 0.024;
           p.set(
             x + 0.5 + Math.cos(angle) * radius,
             top,
@@ -196,8 +207,8 @@ void main() {
           this.mesh.setMatrixAt(n, this.dummy.matrix);
           this.phase[n] = hash(x, z, 90 + k) * Math.PI * 2;
           const tint = palettes[Math.floor(hash(x, z, 110 + k) * palettes.length)];
-          const dry = hash(x, z, 130 + k) > 0.92;
-          const tr = dry ? [0.43, 0.38, 0.19] : tint;
+          const dry = hash(x, z, 130 + k) > 0.94;
+          const tr = dry ? [0.52, 0.47, 0.23] : tint;
           this.tints[n * 3] = tr[0];
           this.tints[n * 3 + 1] = tr[1];
           this.tints[n * 3 + 2] = tr[2];
@@ -217,9 +228,7 @@ void main() {
   }
 
   update(pos, dt = 0, force = false) {
-    this.timer -= dt;
-    if (!force && this.timer > 0 && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 2.5) return;
-    this.timer = 0.65;
+    if (!force && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 2.5) return;
     this.last.copy(pos);
     this.rebuild(pos);
   }
