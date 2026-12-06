@@ -58,6 +58,8 @@ export class HUD {
       flyBtn: document.getElementById('flyBtn'),
       autoStepBtn: document.getElementById('autoStepBtn'),
       coordsBtn: document.getElementById('coordsBtn'),
+      fovRange: document.getElementById('fovRange'),
+      fovValue: document.getElementById('fovValue'),
       resetBtn: document.getElementById('resetBtn'),
       respawnBtn: document.getElementById('respawnBtn'),
       statPos: document.getElementById('statPos'),
@@ -546,6 +548,11 @@ export class HUD {
       this.el.flyBtn.setAttribute('aria-pressed', String(this.flyOn));
       this.o.onFly?.(this.flyOn);
     });
+    this.el.fovRange.addEventListener('input', () => {
+      const v = Number(this.el.fovRange.value);
+      this.el.fovValue.textContent = v + '°';
+      this.o.onFov?.(v);
+    });
     this.el.autoStepBtn.addEventListener('click', () => {
       this.autoStepOn = !this.autoStepOn;
       this.el.autoStepBtn.setAttribute('aria-pressed', String(this.autoStepOn));
@@ -602,6 +609,11 @@ export class HUD {
     this.el.flyBtn.setAttribute('aria-pressed', String(on));
     this.el.downBtn.classList.toggle('hidden', !on);
     if (!on) this.input.sneak = false;
+  }
+
+  setFov(v) {
+    this.el.fovRange.value = String(v);
+    this.el.fovValue.textContent = v + '°';
   }
 
   setAutoStep(on) {

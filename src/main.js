@@ -28,6 +28,11 @@ const worldDef = getWorld(worldId);
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
+let fovSetting = 74;
+try {
+  const f = Number(localStorage.getItem('skyforge.fov'));
+  if (Number.isFinite(f)) fovSetting = Math.max(50, Math.min(110, f));
+} catch { /* ignore */ }
 try { if (hasWorld(worldId)) localStorage.setItem('skyforge.world', worldId); } catch { /* ignore */ }              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
 const REACH = 10;                    // blocks (was 7) — place and mine a little further
@@ -126,6 +131,12 @@ hud = new HUD({
     hud.toast(mode === 'auto' ? 'Weather: automatic' : `Weather: ${mode}`, 1500);
   },
   onSound: toggleSound,
+  onFov: (v) => {
+    fovSetting = Math.max(50, Math.min(110, Number(v) || 74));
+    player.baseFov = fovSetting;
+    player.fov = fovSetting;
+    try { localStorage.setItem('skyforge.fov', String(fovSetting)); } catch { /* ignore */ }
+  },
   onAutoStep: (on) => {
     autoStepSetting = on;
     player.autoStep = on;
@@ -191,7 +202,12 @@ async function boot() {
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
     player.pos.copy(player.spawn);
     player.autoStep = autoStepSetting;
+    player.baseFov = fovSetting;
+    player.fov = fovSetting;
+    camera.fov = fovSetting;
+    camera.updateProjectionMatrix();
     hud.setAutoStep(autoStepSetting);
+    hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
     readSave();
     hud.setInventory(inv);

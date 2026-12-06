@@ -20,6 +20,7 @@ export class Player {
     this.flying = false;
     this.bobPhase = 0;
     this.bob = 0;
+    this.baseFov = 74;
     this.fov = 74;
     this._prevJump = false;
     this.stepLag = 0;
@@ -167,7 +168,7 @@ export class Player {
     this.bob += (targetBob - this.bob) * (1 - Math.exp(-14 * dt));
     this.stepLag *= Math.exp(-14 * dt);
     if (this.stepLag < 0.002) this.stepLag = 0;
-    const targetFov = 74 + (sprint && horiz > 2 ? 5 : 0) + (flying ? 4 : 0);
+    const targetFov = this.baseFov + (sprint && horiz > 2 ? 5 : 0) + (flying ? 4 : 0);
     this.fov += (targetFov - this.fov) * (1 - Math.exp(-7 * dt));
   }
 
