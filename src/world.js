@@ -190,7 +190,7 @@ export class World {
   geometryFor(ch) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], indices = [];
+    const positions = [], normals = [], uvs = [], layers = [], aos = [], glows = [], glowColors = [], indices = [];
     let vcount = 0;
 
     // Only full cubes hide neighbouring cube faces. Decorative shapes must
@@ -208,6 +208,7 @@ export class World {
           if (!id || BLOCKS[id]?.water) continue;
           const block = BLOCKS[id];
           const wx = ox + x, wz = oz + z;
+          const glowColor = block.glowColor || [0.10, 0.60, 1.0];
           if (block.shape) {
             const rot = block.rot || 0;
             const rotPoint = (px, pz) => rot === 1 ? [pz, 1 - px]
@@ -234,6 +235,7 @@ export class World {
                   layers.push(l);
                   aos.push(AO_LEVELS[3]);
                   glows.push(glowV);
+                  glowColors.push(glowColor[0], glowColor[1], glowColor[2]);
                 }
                 indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
                 vcount += 4;
@@ -273,6 +275,7 @@ export class World {
               layers.push(layer);
               aos.push(AO_LEVELS[ao[k]]);
               glows.push(glow);
+              glowColors.push(glowColor[0], glowColor[1], glowColor[2]);
             }
 
             // Flip the quad diagonal on strong AO gradients to avoid seams.
@@ -296,6 +299,7 @@ export class World {
     g.setAttribute('layer', new THREE.Float32BufferAttribute(layers, 1));
     g.setAttribute('ao', new THREE.Float32BufferAttribute(aos, 1));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(glows, 1));
+    g.setAttribute('glowColor', new THREE.Float32BufferAttribute(glowColors, 3));
     g.setIndex(indices);
     g.computeBoundingSphere();
     return g;

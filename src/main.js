@@ -14,7 +14,8 @@ import { createWaterMaterial } from './water.js';
 
 const DAY_LENGTH = 600;
 const TORCH_ID = BLOCKS.find((b) => b.key === 'torch')?.id ?? -1;
-let heldTorch = null, heldTorchFlame = null;
+let heldTorch = null, heldTorchFlame = null, heldTorchGlow = null;
+const heldLightPos = new THREE.Vector3();
 let lightClock = 0;
 
 // Which world are we loading? A URL override wins, then the saved choice.
@@ -470,12 +471,14 @@ in vec2 uv;
 in float layer;
 in float ao;
 in float glow;
+in vec3 glowColor;
 out vec2 vUv;
 out float vLayer;
 out vec3 vNormal;
 out vec3 vWorld;
 out float vAo;
 out float vGlow;
+out vec3 vGlowColor;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
@@ -484,6 +487,7 @@ void main() {
   vNormal = normalize(mat3(modelMatrix) * normal);
   vAo = ao;
   vGlow = glow;
+  vGlowColor = glowColor;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: /* glsl */`
@@ -510,6 +514,7 @@ in vec3 vNormal;
 in vec3 vWorld;
 in float vAo;
 in float vGlow;
+in vec3 vGlowColor;
 out vec4 fragColor;
 
 vec3 aces(vec3 x) {
@@ -530,7 +535,7 @@ void main() {
 
   vec3 col = tex * light * vAo;
   float pulse = 0.82 + 0.18 * sin(uTime * 2.0 + vWorld.x * 0.45 + vWorld.z * 0.55);
-  col += uGlowColor * vGlow * pulse;
+  col += vGlowColor * vGlow * pulse;
 
   for (int i = 0; i < 4; i++) {
     if (i >= uLightCount) break;
@@ -685,6 +690,7 @@ function buildHeldTorch() {
   heldTorch.scale.setScalar(0.82);
   heldTorch.visible = false;
   heldTorchFlame = flame;
+  heldTorchGlow = glow;
   camera.add(heldTorch);
 }
 
@@ -872,10 +878,15 @@ function updateHeldTorch() {
   heldTorch.rotation.x = -0.16 + Math.sin(t * 1.4) * 0.012;
   if (heldTorchFlame) {
     heldTorchFlame.scale.set(
-      1 + Math.sin(t * 13.0) * 0.07,
-      1 + Math.sin(t * 11.0 + 1.2) * 0.09,
-      1 + Math.cos(t * 15.0) * 0.06,
+      1 + Math.sin(t * 13.0) * 0.11,
+      1 + Math.sin(t * 11.0 + 1.2) * 0.16,
+      1 + Math.cos(t * 15.0) * 0.09,
     );
+  }
+  if (heldTorchGlow) {
+    heldTorchGlow.material.opacity = 0.62 + 0.18 * Math.sin(t * 9.0) + 0.08 * Math.sin(t * 23.0);
+    const gs = 0.52 + 0.06 * Math.sin(t * 13.0);
+    heldTorchGlow.scale.set(gs, gs, gs);
   }
 }
 
@@ -884,8 +895,10 @@ function updateLights() {
   const held = !inputLocked && selected?.id === TORCH_ID;
   const lights = [];
   if (held) {
+    if (heldTorchFlame) heldTorchFlame.getWorldPosition(heldLightPos);
+    else heldLightPos.set(player.pos.x, player.pos.y + 1.35, player.pos.z);
     lights.push({
-      x: player.pos.x, y: player.pos.y + 1.35, z: player.pos.z,
+      x: heldLightPos.x, y: heldLightPos.y, z: heldLightPos.z,
       color: [1.0, 0.55, 0.18], range: 10, strength: 1.25, d2: 0, key: 'torch',
     });
   }
@@ -897,8 +910,12 @@ function updateLights() {
     const dz = light.z + 0.5 - player.pos.z;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > 30 * 30) continue;
+    const height = def.key === 'torch' ? 0.82
+      : def.key === 'campfire' ? 0.38
+      : def.key === 'lantern' ? 0.45
+      : 0.55;
     lights.push({
-      x: light.x + 0.5, y: light.y + 0.55, z: light.z + 0.5,
+      x: light.x + 0.5, y: light.y + height, z: light.z + 0.5,
       color: def.lightColor || [1.0, 0.55, 0.2],
       range: def.lightRange || 7,
       strength: def.lightStrength || 0.8,
@@ -909,9 +926,17 @@ function updateLights() {
   const chosen = lights.slice(0, MAX_LIGHTS);
   const t = lightClock;
   for (const l of chosen) {
-    if (l.key === 'torch' || l.key === 'campfire' || l.key === 'lantern') {
-      l.strength *= 0.90 + 0.07 * Math.sin(t * 11.0 + l.x * 2.1)
-        + 0.03 * Math.sin(t * 21.0 + l.z * 3.3);
+    const seed = l.x * 1.7 + l.z * 2.3 + l.y;
+    if (l.key === 'torch' || l.key === 'campfire') {
+      const noise = Math.sin(t * 13.7 + seed) * 0.55
+        + Math.sin(t * 27.3 + seed * 1.31) * 0.30
+        + Math.sin(t * 47.1 + seed * 0.73) * 0.15;
+      const sputter = Math.sin(t * 7.3 + seed * 4.1) > 0.94 ? 0.68 : 1.0;
+      l.strength *= (0.80 + noise * 0.22) * sputter;
+      const warmth = 0.90 + 0.10 * Math.sin(t * 17.0 + seed);
+      l.color = [l.color[0], l.color[1] * warmth, l.color[2] * (0.72 + 0.20 * warmth)];
+    } else if (l.key === 'lantern') {
+      l.strength *= 0.92 + 0.06 * Math.sin(t * 9.0 + seed) + 0.02 * Math.sin(t * 23.0 + seed);
     } else if (l.key === 'lamp') {
       l.strength *= 0.96 + 0.04 * Math.sin(t * 2.4 + l.x);
     }
