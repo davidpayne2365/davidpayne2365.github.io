@@ -11,12 +11,14 @@ import { HUD } from './hud.js';
 import { AudioEngine } from './audio.js';
 import { getWorld, hasWorld } from './worlds.js';
 import { createWaterMaterial } from './water.js';
+import { GrassField } from './grass.js';
 
 const DAY_LENGTH = 600;
 const TORCH_ID = BLOCKS.find((b) => b.key === 'torch')?.id ?? -1;
 let heldTorch = null, heldTorchFlame = null, heldTorchGlow = null;
 const heldLightPos = new THREE.Vector3();
 const OCC_N = 32;
+const RT_ENABLED = true;
 let occTexture = null;
 const occOrigin = new THREE.Vector3();
 const occLast = new THREE.Vector3(Infinity, Infinity, Infinity);
@@ -65,7 +67,7 @@ const PLACE_HOLD_INTERVAL = 0.28;    // seconds between repeated placements whil
 const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
-let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat, waterMats = null;
+let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat, waterMat, waterMats = null, grass = null;
 let particles, highlight, glowField;
 let glowTime = 0;
 let entered = false, inputLocked = false;
@@ -261,8 +263,11 @@ async function boot() {
     hud.setAutoStep(autoStepSetting);
     hud.setFogDistance(fogDistanceSetting);
     hud.setGhostPreview(ghostPreviewSetting);
+    if (RT_ENABLED && worldDef.id === 'valley') worldMat.uniforms.uRayTracing.value = 1;
     hud.setFov(fovSetting);
     if (typeof worldDef.spawnYaw === 'number') player.yaw = worldDef.spawnYaw;
+    grass = new GrassField(scene, world);
+    grass.update(player.pos, 0, true);
     readSave();
     hud.setInventory(inv);
     hud.setSelected(hud.selected);
@@ -466,6 +471,7 @@ function makeWorldMaterial(atlas) {
     uOccOn: { value: 0 },
     uOccOrigin: { value: new THREE.Vector3() },
     uOccSize: { value: OCC_N },
+    uRayTracing: { value: 0 },
   };
 
   const mat = new THREE.RawShaderMaterial({
@@ -513,6 +519,7 @@ uniform sampler3D uOcc;
 uniform vec3 uOccOrigin;
 uniform float uOccSize;
 uniform int uOccOn;
+uniform int uRayTracing;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbColor;
@@ -560,6 +567,18 @@ float traceShadow(vec3 from, vec3 toLight) {
   return 1.0;
 }
 
+float traceSunShadow(vec3 from) {
+  if (uOccOn != 1 || uRayTracing != 1 || uSunDir.y <= 0.0) return 1.0;
+  vec3 dir = normalize(uSunDir);
+  for (int s = 1; s <= 12; s++) {
+    vec3 sp = from + dir * (float(s) * 1.35);
+    vec3 uv = (sp - uOccOrigin) / uOccSize;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || uv.z < 0.0 || uv.z > 1.0) break;
+    if (texture(uOcc, uv).r > 0.5) return 0.0;
+  }
+  return 1.0;
+}
+
 void main() {
   vec3 tex = texture(uAtlas, vec3(vUv, vLayer)).rgb;
   tex = pow(tex, vec3(2.2));
@@ -567,7 +586,8 @@ void main() {
   vec3 n = normalize(vNormal);
   float ndl = max(dot(n, uSunDir), 0.0);
   float skyUp = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-  vec3 light = uAmbColor * (0.58 + 0.42 * skyUp) + uSunColor * ndl;
+  float sunShadow = traceSunShadow(vWorld + n * 0.04);
+  vec3 light = uAmbColor * (0.58 + 0.42 * skyUp) + uSunColor * ndl * sunShadow;
 
   vec3 col = tex * light * vAo;
   float pulse = 0.82 + 0.18 * sin(uTime * 2.0 + vWorld.x * 0.45 + vWorld.z * 0.55);
@@ -861,6 +881,7 @@ function loop(now) {
 
   world.update(player.pos, 3);
   updateOccupancy(dt);
+  if (grass) { grass.tick(dt); grass.update(player.pos, dt); }
   placeCooldown = Math.max(0, placeCooldown - dt);
   placeRepeatCooldown = Math.max(0, placeRepeatCooldown - dt);
   if (entered && !inputLocked && placeRepeatCooldown <= 0 && (placeHeldTouch || placeHeldMouse || placeHeldPad)) {
@@ -1026,6 +1047,15 @@ function applyLighting(env) {
   const fogFar = fogOff ? 1000001 : fogDistanceSetting + 45;
   u.uFogNear.value = fogNear;
   u.uFogFar.value = fogFar;
+  if (grass) {
+    const g = grass.material.uniforms;
+    g.uSunDir.value.copy(env.lightDir);
+    g.uSunColor.value.copy(env.sunColor);
+    g.uAmbColor.value.copy(env.ambColor);
+    g.uFogColor.value.copy(env.fogColor);
+    g.uFogNear.value = fogNear;
+    g.uFogFar.value = fogFar;
+  }
   for (const mat of Object.values(waterMats || {})) {
     const w = mat.uniforms;
     w.uSunDir.value.copy(env.lightDir);

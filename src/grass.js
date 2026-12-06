@@ -1,0 +1,226 @@
+// A high-density instanced prairie field. Several curved blades grow from
+// every grass block around the player, with individual height, width, tint,
+// phase and wind response. One draw call.
+import * as THREE from '../public/vendor/three.module.js';
+import { BLOCKS } from './blocks.js';
+
+const HEIGHT = 64;
+const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
+const MAX_BLADES = 30000;
+const RADIUS = 30;
+
+function hash(x, z, k) {
+  const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function bladeGeometry() {
+  const SEG = 4;
+  const positions = [], normals = [], uvs = [], indices = [];
+  for (let i = 0; i <= SEG; i++) {
+    const t = i / SEG;
+    const half = 0.5 * Math.pow(1 - t, 0.78);
+    const z = Math.sin(t * Math.PI * 0.5) * 0.06;
+    for (const side of [-1, 1]) {
+      positions.push(side * half, t, z);
+      normals.push(0, 0.15, 1);
+      uvs.push(side > 0 ? 1 : 0, t);
+    }
+  }
+  for (let i = 0; i < SEG; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeBoundingSphere();
+  return g;
+}
+
+export class GrassField {
+  constructor(scene, world) {
+    this.scene = scene;
+    this.world = world;
+    this.timer = 0;
+    this.last = new THREE.Vector3(Infinity, Infinity, Infinity);
+    this.dummy = new THREE.Object3D();
+    this.matrix = new THREE.Matrix4();
+    this.phase = new Float32Array(MAX_BLADES);
+    this.tints = new Float32Array(MAX_BLADES * 3);
+
+    const geometry = bladeGeometry();
+    const phase = new THREE.InstancedBufferAttribute(this.phase, 1);
+    const tint = new THREE.InstancedBufferAttribute(this.tints, 3);
+    phase.setUsage(THREE.DynamicDrawUsage);
+    tint.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aPhase', phase);
+    geometry.setAttribute('aTint', tint);
+
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.4, 0.9, 0.3) },
+        uSunColor: { value: new THREE.Color(1, 0.96, 0.86) },
+        uAmbColor: { value: new THREE.Color(0.34, 0.46, 0.58) },
+        uFogColor: { value: new THREE.Color(0.62, 0.74, 0.86) },
+        uFogNear: { value: 34 },
+        uFogFar: { value: 96 },
+      },
+      vertexShader: /* glsl */`
+precision highp float;
+uniform float uTime;
+attribute float aPhase;
+attribute vec3 aTint;
+out vec3 vTint;
+out vec3 vWorld;
+out vec3 vNormal;
+out float vH;
+out float vFog;
+void main() {
+  vec3 pos = position;
+  float h = uv.y;
+  vec3 base = instanceMatrix[3].xyz;
+  float gust = 0.55 + 0.45 * sin(uTime * 0.68 + base.x * 0.045 + base.z * 0.037);
+  float sway = sin(uTime * 1.65 + aPhase + base.x * 0.31 + base.z * 0.27) * 0.075
+            + sin(uTime * 3.55 + aPhase * 1.7) * 0.028;
+  pos.x += sway * (0.55 + gust * 0.45) * h * h;
+  pos.z += cos(uTime * 1.25 + aPhase * 0.8) * 0.038 * h * h * (0.6 + gust * 0.4);
+  vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
+  vWorld = wp.xyz;
+  vH = h;
+  vTint = aTint;
+  vNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+  vec4 mv = viewMatrix * wp;
+  vFog = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`,
+      fragmentShader: /* glsl */`
+precision highp float;
+uniform vec3 uSunDir, uSunColor, uAmbColor, uFogColor;
+uniform float uFogNear, uFogFar;
+in vec3 vTint;
+in vec3 vWorld;
+in vec3 vNormal;
+in float vH;
+in float vFog;
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+void main() {
+  vec3 n = normalize(vNormal);
+  float ndl = max(dot(n, uSunDir), 0.0);
+  float back = pow(max(dot(-n, uSunDir), 0.0), 2.0) * 0.38;
+  vec3 base = vTint * (0.24 + 0.32 * vH);
+  vec3 tip = vTint * (0.86 + 0.30 * vH);
+  vec3 col = mix(base, tip, smoothstep(0.08, 1.0, vH));
+  col *= uAmbColor * 0.78 + uSunColor * (ndl * 0.85 + back);
+  float fog = smoothstep(uFogNear, uFogFar, vFog);
+  col = mix(col, uFogColor, fog);
+  col = aces(col * 1.12);
+  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`,
+      side: THREE.DoubleSide,
+      transparent: false,
+      depthWrite: true,
+      depthTest: true,
+    });
+
+    this.mesh = new THREE.InstancedMesh(geometry, this.material, MAX_BLADES);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this.mesh.renderOrder = 1;
+    this.scene.add(this.mesh);
+    this.phaseAttr = phase;
+    this.tintAttr = tint;
+  }
+
+  topAt(x, z, playerY) {
+    const gen = this.world.generator;
+    if (gen && typeof gen.heightAt === 'function') {
+      const h = gen.heightAt(x, z);
+      if (this.world.getBlock(x, h, z) !== GRASS) return -1;
+      if (this.world.getBlock(x, h + 1, z) !== 0) return -1;
+      return h + 1;
+    }
+    let h = Math.min(HEIGHT - 2, Math.floor(playerY) + 12);
+    while (h >= 0 && this.world.getBlock(x, h, z) === 0) h--;
+    if (h < 0) return -1;
+    if (this.world.getBlock(x, h, z) !== GRASS) return -1;
+    if (this.world.getBlock(x, h + 1, z) !== 0) return -1;
+    return h + 1;
+  }
+
+  rebuild(pos) {
+    const x0 = Math.floor(pos.x) - RADIUS, x1 = Math.floor(pos.x) + RADIUS;
+    const z0 = Math.floor(pos.z) - RADIUS, z1 = Math.floor(pos.z) + RADIUS;
+    let n = 0;
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const s = new THREE.Vector3();
+    const p = new THREE.Vector3();
+    const palettes = [
+      [0.18, 0.37, 0.13], [0.22, 0.44, 0.15], [0.27, 0.48, 0.17],
+      [0.31, 0.50, 0.18], [0.38, 0.45, 0.18], [0.30, 0.42, 0.14],
+    ];
+    for (let x = x0; x <= x1 && n < MAX_BLADES; x++) {
+      for (let z = z0; z <= z1 && n < MAX_BLADES; z++) {
+        const top = this.topAt(x, z, pos.y);
+        if (top < 0) continue;
+        const count = 3 + Math.floor(hash(x, z, 1) * 4);
+        const clumpAngle = hash(x, z, 2) * Math.PI * 2;
+        const clumpR = 0.06 + hash(x, z, 3) * 0.25;
+        for (let k = 0; k < count && n < MAX_BLADES; k++) {
+          const r1 = hash(x, z, 10 + k);
+          const r2 = hash(x, z, 30 + k);
+          const r3 = hash(x, z, 50 + k);
+          const angle = clumpAngle + (r1 - 0.5) * 1.7;
+          const radius = clumpR + r2 * 0.22;
+          let height = 0.40 + r3 * 0.85;
+          if (r1 > 0.91) height = 1.25 + r2 * 0.65;
+          const width = 0.032 + r2 * 0.042;
+          p.set(
+            x + 0.5 + Math.cos(angle) * radius,
+            top,
+            z + 0.5 + Math.sin(angle) * radius,
+          );
+          q.setFromAxisAngle(up, hash(x, z, 70 + k) * Math.PI * 2);
+          s.set(width, height, width);
+          this.dummy.position.copy(p);
+          this.dummy.quaternion.copy(q);
+          this.dummy.scale.copy(s);
+          this.dummy.updateMatrix();
+          this.mesh.setMatrixAt(n, this.dummy.matrix);
+          this.phase[n] = hash(x, z, 90 + k) * Math.PI * 2;
+          const tint = palettes[Math.floor(hash(x, z, 110 + k) * palettes.length)];
+          const dry = hash(x, z, 130 + k) > 0.92;
+          const tr = dry ? [0.43, 0.38, 0.19] : tint;
+          this.tints[n * 3] = tr[0];
+          this.tints[n * 3 + 1] = tr[1];
+          this.tints[n * 3 + 2] = tr[2];
+          n++;
+        }
+      }
+    }
+    this.mesh.count = n;
+    this.mesh.visible = n > 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.phaseAttr.needsUpdate = true;
+    this.tintAttr.needsUpdate = true;
+  }
+
+  tick(dt) {
+    this.material.uniforms.uTime.value += dt;
+  }
+
+  update(pos, dt = 0, force = false) {
+    this.timer -= dt;
+    if (!force && this.timer > 0 && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 2.5) return;
+    this.timer = 0.65;
+    this.last.copy(pos);
+    this.rebuild(pos);
+  }
+}
