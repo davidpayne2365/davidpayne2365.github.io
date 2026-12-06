@@ -385,6 +385,46 @@ function buildShapeIcons() {
     }
     icons[block.id] = canvas.toDataURL('image/png');
   }
+
+  // Water swatches use the same colour that the shader applies to the surface.
+  for (const block of PALETTE.filter((b) => b.water)) {
+    const tint = block.waterTint || [0.08, 0.38, 0.58];
+    const r = Math.round(tint[0] * 255);
+    const g = Math.round(tint[1] * 255);
+    const b = Math.round(tint[2] * 255);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+    const grad = ctx.createLinearGradient(0, 0, 0, SIZE);
+    grad.addColorStop(0, 'rgba(' + Math.round(r * 0.65) + ',' + Math.round(g * 0.65) + ',' + Math.round(b * 0.65) + ',1)');
+    grad.addColorStop(1, 'rgba(' + Math.min(255, Math.round(r * 1.15)) + ',' + Math.min(255, Math.round(g * 1.15)) + ',' + Math.min(255, Math.round(b * 1.15)) + ',1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const y = 24 + i * 18;
+      const amp = 5 + (i % 3) * 2;
+      ctx.beginPath();
+      ctx.moveTo(-8, y);
+      for (let x = -8; x <= SIZE + 8; x += 12) {
+        const yy = y + Math.sin(x * 0.045 + i * 1.7) * amp;
+        if (x === -8) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.strokeStyle = 'rgba(225, 250, 255, ' + (0.10 + (i % 2) * 0.06) + ')';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = 18 + (i * 47) % (SIZE - 36);
+      const y = 16 + (i * 83) % (SIZE - 32);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + (i % 3) * 0.035) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 7 + (i % 4) * 2, 2.5, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    icons[block.id] = canvas.toDataURL('image/png');
+  }
   return icons;
 }
 

@@ -128,9 +128,17 @@ export class Player {
       this.vel.y += (targetY - this.vel.y) * (1 - Math.exp(-12 * dt));
       this.onGround = false;
     } else if (inWater) {
-      // Swim: sink slowly, hold jump to rise.
-      this.vel.y -= 7 * dt;
-      if (input.jump) this.vel.y += 22 * dt;
+      // Swim: jump rises, sneak sinks, no input floats near the surface.
+      const headInWater = this.world.isWater(this.pos.x, this.pos.y + 1.55, this.pos.z);
+      const vertical = (input.jump ? 1 : 0) - (input.sneak ? 1 : 0);
+      if (vertical > 0) {
+        this.vel.y += 16 * dt;
+      } else if (vertical < 0) {
+        this.vel.y -= 12 * dt;
+      } else {
+        this.vel.y *= Math.exp(-5 * dt);
+        if (headInWater) this.vel.y += 1.1 * dt;
+      }
       this.vel.y = Math.max(-3.5, Math.min(4.2, this.vel.y));
       this.onGround = false;
     } else {

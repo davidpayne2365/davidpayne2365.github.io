@@ -95,7 +95,7 @@ export const BLOCKS = [
   // Bedrock: world floor, not placeable.
   { id: 10, key: 'bedrock', name: 'Bedrock', icon: 'rock_01', hardness: Infinity, layers: [TEX.STONE, TEX.STONE, TEX.STONE], color: '#5d5b53', breakable: false, solid: true },
   { id: 11, key: 'leaves', hotbar: true, name: 'Leaves', icon: 'forest_leaves_03', hardness: BREAK_TIME, layers: [TEX.LEAVES, TEX.LEAVES, TEX.LEAVES], color: '#4e7a2e', solid: true },
-  { id: 12, key: 'water', name: 'Water', icon: 'water', hardness: Infinity, layers: [TEX.LEAVES, TEX.LEAVES, TEX.LEAVES], color: '#2f7f9e', breakable: false, solid: false, water: true },
+  { id: 12, key: 'water', name: 'Water', icon: 'water', hardness: Infinity, layers: [TEX.LEAVES, TEX.LEAVES, TEX.LEAVES], color: '#2f7f9e', breakable: false, solid: false, water: true, waterTint: [0.08, 0.38, 0.58] },
   { id: 13, key: 'forest_floor', name: 'Forest Floor', icon: 'forest_floor', hardness: BREAK_TIME, layers: [11, 11, 11], color: '#888888', solid: true, palette: true, category: 'Ground' },
   { id: 14, key: 'grass_path_3', name: 'Grass Path', icon: 'grass_path_3', hardness: BREAK_TIME, layers: [12, 12, 12], color: '#888888', solid: true, palette: true, category: 'Ground' },
   { id: 15, key: 'flower_scattered_dirt', name: 'Flower Dirt', icon: 'flower_scattered_dirt', hardness: BREAK_TIME, layers: [13, 13, 13], color: '#888888', solid: true, palette: true, category: 'Ground' },
@@ -274,6 +274,15 @@ for (const baseId of [114, 115, 116, 120, 121, 124, 125, 129]) {
     base.variants.push(variant.id);
   }
 }
+
+
+// Three placeable pool waters. Each carries its own tint through the water
+// shader, so adjacent water types keep their colour.
+BLOCKS.push(
+  { id: 155, key: 'water_azure', name: 'Azure Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#2d9cdb', solid: false, water: true, waterTint: [0.10, 0.50, 0.92], palette: true, category: 'Water' },
+  { id: 156, key: 'water_turquoise', name: 'Turquoise Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#22c7b8', solid: false, water: true, waterTint: [0.04, 0.74, 0.70], palette: true, category: 'Water' },
+  { id: 157, key: 'water_deep', name: 'Deep Blue Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#185c9e', solid: false, water: true, waterTint: [0.03, 0.22, 0.55], palette: true, category: 'Water' },
+);
 
 export const LEAVES = 11;
 export const WATER = 12;

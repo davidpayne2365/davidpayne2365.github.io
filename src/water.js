@@ -4,14 +4,17 @@ import * as THREE from '../public/vendor/three.module.js';
 
 const VERT = /* glsl */`
 uniform float uTime;
+attribute vec3 tint;
 varying vec3 vWorld;
 varying vec3 vNormal;
+varying vec3 vTint;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   float wave = sin(wp.x * 0.55 + uTime * 1.1) * 0.035 + sin(wp.z * 0.72 - uTime * 0.9) * 0.028;
   wp.y += wave;
   vWorld = wp.xyz;
   vNormal = normalize(mat3(modelMatrix) * normal);
+  vTint = tint;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
@@ -20,6 +23,7 @@ uniform vec3 uSunDir, uSunColor, uAmbColor, uFogColor;
 uniform float uFogNear, uFogFar, uTime;
 varying vec3 vWorld;
 varying vec3 vNormal;
+varying vec3 vTint;
 
 vec3 aces(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
@@ -32,15 +36,27 @@ void main() {
   vec3 n = normalize(vNormal + vec3(w1 * 0.06, 0.0, w2 * 0.06));
   float fres = pow(1.0 - clamp(dot(n, viewDir), 0.0), 3.0);
   float ndl = max(dot(n, uSunDir), 0.0);
-  vec3 deep = vec3(0.008, 0.045, 0.09);
-  vec3 shallow = vec3(0.035, 0.22, 0.32);
-  vec3 col = mix(deep, shallow, 0.45 + fres * 0.4);
+
+  // Layered moving ripples give the surface a fine, photographic texture
+  // without needing a separate image sampler.
+  float r1 = sin(vWorld.x * 2.4 + uTime * 1.7 + sin(vWorld.z * 1.5)) * 0.5 + 0.5;
+  float r2 = sin(vWorld.z * 3.2 - uTime * 1.4 + sin(vWorld.x * 1.9)) * 0.5 + 0.5;
+  float detail = r1 * r2;
+
+  vec3 deep = vTint * 0.10;
+  vec3 shallow = vTint * 0.92;
+  vec3 col = mix(deep, shallow, 0.38 + fres * 0.45 + detail * 0.08);
   col += (uSunColor * ndl + uAmbColor * 0.5) * 0.18;
-  col += vec3(0.5, 0.7, 0.9) * fres * 0.12;
+  col += vec3(0.5, 0.75, 1.0) * fres * 0.12;
+  col += vTint * (detail - 0.5) * 0.08;
+  float caustic = pow(max(0.0, r1 * r2), 8.0);
+  col += vec3(0.7, 0.95, 1.0) * caustic * 0.10;
+  col += vec3(0.65, 0.85, 1.0) * pow(max(dot(n, uSunDir), 0.0), 80.0) * 0.30;
+
   float fog = smoothstep(uFogNear, uFogFar, distance(vWorld, cameraPosition));
   col = mix(col, uFogColor, fog);
   col = aces(col);
-  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 0.72);
+  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 0.74);
 }`;
 
 export function createWaterMaterial() {

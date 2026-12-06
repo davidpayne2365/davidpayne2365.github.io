@@ -197,6 +197,24 @@ assert.ok(breakTimes.every((h) => h === 0.6), 'all blocks take 0.6s');
 assert.equal(BLOCKS[10].hardness, Infinity, 'bedrock unbreakable');
 assert.equal(BLOCKS[12].hardness, Infinity, 'water unbreakable');
 
+console.log('· coloured pool water');
+const waterKeys = ['water_azure', 'water_turquoise', 'water_deep'];
+const waterBlocks = waterKeys.map((key) => BLOCKS.find((b) => b.key === key));
+assert.ok(waterBlocks.every(Boolean), 'three pool water blocks');
+assert.equal(new Set(waterBlocks.map((b) => b.waterTint.join(','))).size, 3, 'three distinct water tints');
+const poolWorld = new World(scene, material, 0);
+waterBlocks.forEach((b, i) => poolWorld.setBlock(2 + i, 20, 2, b.id));
+const poolChunk = poolWorld.chunks.get('0,0');
+const poolGeo = poolWorld.waterGeometryFor(poolChunk);
+assert.ok(poolGeo && poolGeo.index.count > 0, 'pool water surface geometry');
+const poolTint = poolGeo.getAttribute('tint');
+assert.ok(poolTint && poolTint.count === poolGeo.getAttribute('position').count, 'water tint attribute');
+assert.equal(poolGeo.index.count / 6, 3, 'three water surfaces');
+for (let i = 0; i < waterBlocks.length; i++) {
+  assert.equal(poolWorld.isWater(2 + i, 20, 2), true, 'pool water detected');
+  assert.equal(poolWorld.isSolid(2 + i, 20, 2), false, 'pool water is swimmable');
+}
+
 console.log('· shaped objects');
 for (const b of BLOCKS) assert.equal(BLOCKS[b.id], b, 'block id matches array index');
 const shaped = BLOCKS.filter((b) => b.shape && b.palette);

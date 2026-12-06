@@ -160,7 +160,7 @@ export class World {
     return id !== 0 && BLOCKS[id].solid !== false;
   }
 
-  isWater(x, y, z) { return this.getBlock(x, y, z) === WATER; }
+  isWater(x, y, z) { return !!BLOCKS[this.getBlock(x, y, z)]?.water; }
 
   /* ───────────────────────── meshing ───────────────────────── */
 
@@ -174,7 +174,7 @@ export class World {
     // leave the surrounding block faces visible.
     const occludes = (x, y, z) => {
       const nid = this.getBlock(x, y, z);
-      return nid !== 0 && nid !== WATER && !BLOCKS[nid].shape;
+      return nid !== 0 && !BLOCKS[nid]?.water && !BLOCKS[nid].shape;
     };
 
     for (let y = 0; y < HEIGHT; y++) {
@@ -182,7 +182,7 @@ export class World {
       for (let z = 0; z < CHUNK; z++) {
         for (let x = 0; x < CHUNK; x++) {
           const id = data[x + z * CHUNK + yOff];
-          if (!id || id === WATER) continue;
+          if (!id || BLOCKS[id]?.water) continue;
           const block = BLOCKS[id];
           const wx = ox + x, wz = oz + z;
           if (block.shape) {
@@ -281,19 +281,22 @@ export class World {
   waterGeometryFor(ch) {
     const { cx, cz, data } = ch;
     const ox = cx * CHUNK, oz = cz * CHUNK;
-    const positions = [], normals = [], indices = [];
+    const positions = [], normals = [], tints = [], indices = [];
     let vcount = 0;
     for (let y = 0; y < HEIGHT; y++) {
       const yOff = y * CS2;
       for (let z = 0; z < CHUNK; z++) {
         for (let x = 0; x < CHUNK; x++) {
-          if (data[x + z * CHUNK + yOff] !== WATER) continue;
+          const waterId = data[x + z * CHUNK + yOff];
+          if (!BLOCKS[waterId]?.water) continue;
           const wx = ox + x, wz = oz + z;
           const above = this.getBlock(wx, y + 1, wz);
-          if (above === WATER || (above !== 0 && above !== WATER)) continue;
+          if (above !== 0) continue;
+          const tint = BLOCKS[waterId].waterTint || [0.08, 0.38, 0.58];
           const yy = y + 1;
           positions.push(wx, yy, wz + 1, wx + 1, yy, wz + 1, wx + 1, yy, wz, wx, yy, wz);
           normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+          for (let k = 0; k < 4; k++) tints.push(tint[0], tint[1], tint[2]);
           indices.push(vcount, vcount + 1, vcount + 2, vcount, vcount + 2, vcount + 3);
           vcount += 4;
         }
@@ -303,6 +306,7 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 3));
     g.setIndex(indices);
     g.computeBoundingSphere();
     return g;
