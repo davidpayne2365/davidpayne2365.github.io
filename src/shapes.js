@@ -682,6 +682,16 @@ export function emitShape(block, emit) {
       break;
     }
 
+
+    case 'torch': {
+      box(0.42, 0, 0.42, 0.58, 0.06, 0.58, t);
+      box(0.44, 0.04, 0.44, 0.56, 0.62, 0.56, m);
+      box(0.42, 0.60, 0.42, 0.58, 0.70, 0.58, t);
+      box(0.45, 0.68, 0.45, 0.55, 0.90, 0.55, g, glow);
+      box(0.48, 0.72, 0.48, 0.52, 0.94, 0.52, g, glow);
+      break;
+    }
+
     default:
       box(0, 0, 0, 1, 1, 1, m);
       break;

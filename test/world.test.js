@@ -216,7 +216,7 @@ for (let i = 0; i < waterBlocks.length; i++) {
 console.log('· shaped objects');
 for (const b of BLOCKS) assert.equal(BLOCKS[b.id], b, 'block id matches array index');
 const shaped = BLOCKS.filter((b) => b.shape && b.palette);
-assert.equal(shaped.length, 37, 'thirty-seven non-cube objects');
+assert.equal(shaped.length, 38, 'thirty-eight non-cube objects');
 assert.equal(BLOCKS[112].stack.length, 2, 'arched window is two blocks high');
 assert.equal(BLOCKS[117].stack.length, 3, 'chimney is three blocks high');
 assert.equal(BLOCKS[122].stack.length, 2, 'well is two blocks high');
@@ -266,6 +266,15 @@ assert.equal(shapeWorld.isSolid(3, 20, 2), false, 'open door is walk-through');
 assert.equal(shapeWorld.isSolid(4, 20, 2), true, 'fence is solid');
 assert.equal(shapeWorld.isSolid(2, 21, 2), true, 'closed door upper half is solid');
 assert.equal(shapeWorld.isSolid(3, 21, 2), false, 'open door upper half is walk-through');
+
+console.log('· torch light sources');
+const torch = BLOCKS.find((b) => b.key === 'torch');
+assert.ok(torch && torch.light, 'torch emits light');
+const lightWorld = new World(scene, material, 0);
+lightWorld.setBlock(3, 20, 3, torch.id);
+assert.equal(lightWorld.lightBlocks.size, 1, 'torch registered as a light');
+lightWorld.setBlock(3, 20, 3, 0);
+assert.equal(lightWorld.lightBlocks.size, 0, 'torch light removed with block');
 
 console.log('· spawn showcase');
 for (const worldId of ['flat', 'valley']) {

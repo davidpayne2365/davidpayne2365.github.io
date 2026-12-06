@@ -45,6 +45,7 @@ export class World {
       : (waterMaterial || {});
     this.chunks = new Map();       // key -> { cx, cz, data, mesh, queued, dirty }
     this.editsByChunk = new Map(); // key -> Map(localIndex -> blockId)
+    this.lightBlocks = new Map();  // "x,y,z" -> { x, y, z, id }
     this.dirty = new Set();
     this.queue = [];
     this.currentChunk = null;
@@ -74,6 +75,17 @@ export class World {
     if (edits) for (const [idx, id] of edits) data[idx] = id;
     ch = { cx, cz, data, mesh: null, waterMesh: null, waterMeshes: [], built: false, queued: false, dirty: false };
     this.chunks.set(key, ch);
+    for (let y = 0; y < HEIGHT; y++) {
+      for (let z = 0; z < CHUNK; z++) {
+        for (let x = 0; x < CHUNK; x++) {
+          const id = data[x + z * CHUNK + y * CS2];
+          if (BLOCKS[id]?.light) {
+            const wx = cx * CHUNK + x, wz = cz * CHUNK + z;
+            this.lightBlocks.set(wx + ',' + y + ',' + wz, { x: wx, y, z: wz, id });
+          }
+        }
+      }
+    }
     return ch;
   }
 
@@ -103,6 +115,7 @@ export class World {
     const idx = lx + lz * CHUNK + y * CS2;
     if (ch.data[idx] === id) return false;
     ch.data[idx] = id;
+    this.updateLightBlock(x, y, z, id);
     ch.dirty = true;
     this.dirty.add(key);
     this.blockChanges++;
@@ -119,6 +132,12 @@ export class World {
     if (lz === 0) this.markDirty(cx, cz - 1);
     if (lz === CHUNK - 1) this.markDirty(cx, cz + 1);
     return true;
+  }
+
+  updateLightBlock(x, y, z, id) {
+    const key = x + ',' + y + ',' + z;
+    if (BLOCKS[id]?.light) this.lightBlocks.set(key, { x, y, z, id });
+    else this.lightBlocks.delete(key);
   }
 
   markDirty(cx, cz) {
@@ -155,6 +174,7 @@ export class World {
       if (id === base) edits.delete(idx); else edits.set(idx, id);
       const ch = this.chunks.get(key);
       if (ch) ch.data[idx] = id;
+      this.updateLightBlock(x, y, z, id);
     }
   }
 
@@ -398,6 +418,11 @@ export class World {
         ch.waterMesh = null;
         ch.built = false;
         ch.queued = false;
+        for (const [lk, light] of this.lightBlocks) {
+          if (Math.floor(light.x / CHUNK) === ch.cx && Math.floor(light.z / CHUNK) === ch.cz) {
+            this.lightBlocks.delete(lk);
+          }
+        }
         if (d > r + 5 && !this.editsByChunk.has(key)) this.chunks.delete(key);
       }
     }

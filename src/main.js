@@ -13,6 +13,9 @@ import { getWorld, hasWorld } from './worlds.js';
 import { createWaterMaterial } from './water.js';
 
 const DAY_LENGTH = 600;
+const TORCH_ID = BLOCKS.find((b) => b.key === 'torch')?.id ?? -1;
+let heldTorch = null, heldTorchFlame = null;
+let lightClock = 0;
 
 // Which world are we loading? A URL override wins, then the saved choice.
 function chooseWorld() {
@@ -213,6 +216,7 @@ async function boot() {
     camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.05, 600);
     camera.rotation.order = 'YXZ';
     scene.add(camera);
+    buildHeldTorch();
 
     audio = new AudioEngine();
 
@@ -445,6 +449,11 @@ function makeWorldMaterial(atlas) {
     uFogFar: { value: 96 },
     uTime: { value: 0 },
     uGlowColor: { value: new THREE.Color(0.10, 0.60, 1.0) },
+    uLightCount: { value: 0 },
+    uLightPos: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+    uLightColor: { value: Array.from({ length: 4 }, () => new THREE.Color()) },
+    uLightRange: { value: new Float32Array(4) },
+    uLightStrength: { value: new Float32Array(4) },
   };
 
   const mat = new THREE.RawShaderMaterial({
@@ -490,6 +499,11 @@ uniform vec3 uGlowColor;
 uniform float uTime;
 uniform float uFogNear;
 uniform float uFogFar;
+uniform int uLightCount;
+uniform vec3 uLightPos[4];
+uniform vec3 uLightColor[4];
+uniform float uLightRange[4];
+uniform float uLightStrength[4];
 in vec2 vUv;
 in float vLayer;
 in vec3 vNormal;
@@ -517,6 +531,18 @@ void main() {
   vec3 col = tex * light * vAo;
   float pulse = 0.82 + 0.18 * sin(uTime * 2.0 + vWorld.x * 0.45 + vWorld.z * 0.55);
   col += uGlowColor * vGlow * pulse;
+
+  for (int i = 0; i < 4; i++) {
+    if (i >= uLightCount) break;
+    vec3 toLight = uLightPos[i] - vWorld;
+    float d = length(toLight);
+    float atten = clamp(1.0 - d / max(uLightRange[i], 0.001), 0.0, 1.0);
+    atten *= atten;
+    vec3 ldir = toLight / max(d, 0.0001);
+    float ndl2 = max(dot(n, ldir), 0.0);
+    col += uLightColor[i] * atten * (0.20 + 0.80 * ndl2) * uLightStrength[i];
+  }
+
   float dist = distance(vWorld, cameraPosition);
   float fog = smoothstep(uFogNear, uFogFar, dist);
   col = mix(col, uFogColor, fog);
@@ -612,6 +638,54 @@ function buildHighlight() {
   ghostGroup.add(ghostMesh, ghostLine);
   ghostGroup.visible = false;
   scene.add(ghostGroup);
+}
+
+function buildHeldTorch() {
+  const handleMat = new THREE.MeshBasicMaterial({ color: 0x5b3518 });
+  const gripMat = new THREE.MeshBasicMaterial({ color: 0x9a6a3a });
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0xffa52c, transparent: true, opacity: 0.92,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: 0xfff2b0, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  heldTorch = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.52, 0.055), handleMat);
+  handle.position.y = -0.18;
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.07, 0.078), gripMat);
+  grip.position.y = 0.07;
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 6), flameMat);
+  flame.position.y = 0.23;
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 6), coreMat);
+  core.position.y = 0.21;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,240,170,0.9)');
+    grad.addColorStop(0.35, 'rgba(255,160,50,0.45)');
+    grad.addColorStop(1, 'rgba(255,110,20,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const glowMap = new THREE.CanvasTexture(canvas);
+  glowMap.colorSpace = THREE.SRGBColorSpace;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowMap, color: 0xffa54a, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true,
+  }));
+  glow.scale.set(0.55, 0.55, 0.55);
+  glow.position.y = 0.23;
+  heldTorch.add(handle, grip, flame, core, glow);
+  heldTorch.position.set(0.45, -0.42, -0.78);
+  heldTorch.rotation.set(-0.16, 0, -0.20);
+  heldTorch.scale.setScalar(0.82);
+  heldTorch.visible = false;
+  heldTorchFlame = flame;
+  camera.add(heldTorch);
 }
 
 function hideGhost() {
@@ -747,6 +821,9 @@ function loop(now) {
   }
   updateTarget(dt);
   updateParticles(dt);
+  lightClock += dt;
+  updateHeldTorch();
+  updateLights();
 
   hud.setStatus(statusData(w, env));
 
@@ -764,6 +841,83 @@ function statusData(w = lastWeather, env = lastEnv) {
     pos: player?.pos,
     blocks: world?.blockChanges || 0,
   };
+}
+
+const MAX_LIGHTS = 4;
+
+function applyLightUniforms(uniforms, lights) {
+  uniforms.uLightCount.value = lights.length;
+  for (let i = 0; i < MAX_LIGHTS; i++) {
+    if (i < lights.length) {
+      const l = lights[i];
+      uniforms.uLightPos.value[i].set(l.x, l.y, l.z);
+      uniforms.uLightColor.value[i].setRGB(l.color[0], l.color[1], l.color[2]);
+      uniforms.uLightRange.value[i] = l.range;
+      uniforms.uLightStrength.value[i] = l.strength;
+    } else {
+      uniforms.uLightRange.value[i] = 0;
+      uniforms.uLightStrength.value[i] = 0;
+    }
+  }
+}
+
+function updateHeldTorch() {
+  if (!heldTorch) return;
+  const selected = BLOCKS[hud.loadout[hud.selected]];
+  const show = !inputLocked && selected?.id === TORCH_ID;
+  heldTorch.visible = show;
+  if (!show) return;
+  const t = lightClock;
+  heldTorch.rotation.z = -0.20 + Math.sin(t * 2.1) * 0.018;
+  heldTorch.rotation.x = -0.16 + Math.sin(t * 1.4) * 0.012;
+  if (heldTorchFlame) {
+    heldTorchFlame.scale.set(
+      1 + Math.sin(t * 13.0) * 0.07,
+      1 + Math.sin(t * 11.0 + 1.2) * 0.09,
+      1 + Math.cos(t * 15.0) * 0.06,
+    );
+  }
+}
+
+function updateLights() {
+  const selected = BLOCKS[hud.loadout[hud.selected]];
+  const held = !inputLocked && selected?.id === TORCH_ID;
+  const lights = [];
+  if (held) {
+    lights.push({
+      x: player.pos.x, y: player.pos.y + 1.35, z: player.pos.z,
+      color: [1.0, 0.55, 0.18], range: 10, strength: 1.25, d2: 0, key: 'torch',
+    });
+  }
+  for (const light of world.lightBlocks.values()) {
+    const def = BLOCKS[light.id];
+    if (!def?.light) continue;
+    const dx = light.x + 0.5 - player.pos.x;
+    const dy = light.y + 0.5 - (player.pos.y + 1.0);
+    const dz = light.z + 0.5 - player.pos.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > 30 * 30) continue;
+    lights.push({
+      x: light.x + 0.5, y: light.y + 0.55, z: light.z + 0.5,
+      color: def.lightColor || [1.0, 0.55, 0.2],
+      range: def.lightRange || 7,
+      strength: def.lightStrength || 0.8,
+      d2, key: def.key,
+    });
+  }
+  lights.sort((a, b) => a.d2 - b.d2);
+  const chosen = lights.slice(0, MAX_LIGHTS);
+  const t = lightClock;
+  for (const l of chosen) {
+    if (l.key === 'torch' || l.key === 'campfire' || l.key === 'lantern') {
+      l.strength *= 0.90 + 0.07 * Math.sin(t * 11.0 + l.x * 2.1)
+        + 0.03 * Math.sin(t * 21.0 + l.z * 3.3);
+    } else if (l.key === 'lamp') {
+      l.strength *= 0.96 + 0.04 * Math.sin(t * 2.4 + l.x);
+    }
+  }
+  applyLightUniforms(worldMat.uniforms, chosen);
+  for (const mat of Object.values(waterMats || {})) applyLightUniforms(mat.uniforms, chosen);
 }
 
 function applyLighting(env) {

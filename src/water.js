@@ -18,6 +18,11 @@ void main() {
 const FRAG = /* glsl */`
 uniform vec3 uSunDir, uSunColor, uAmbColor, uFogColor;
 uniform vec3 uTint;
+uniform int uLightCount;
+uniform vec3 uLightPos[4];
+uniform vec3 uLightColor[4];
+uniform float uLightRange[4];
+uniform float uLightStrength[4];
 uniform float uFogNear, uFogFar, uTime;
 varying vec3 vWorld;
 varying vec3 vNormal;
@@ -50,6 +55,16 @@ void main() {
   col += vec3(0.7, 0.95, 1.0) * caustic * 0.10;
   col += vec3(0.65, 0.85, 1.0) * pow(max(dot(n, uSunDir), 0.0), 80.0) * 0.30;
 
+  for (int i = 0; i < 4; i++) {
+    if (i >= uLightCount) break;
+    vec3 toLight = uLightPos[i] - vWorld;
+    float d = length(toLight);
+    float atten = clamp(1.0 - d / max(uLightRange[i], 0.001), 0.0, 1.0);
+    atten *= atten;
+    float ndl2 = max(dot(n, toLight / max(d, 0.0001)), 0.0);
+    col += uLightColor[i] * atten * (0.30 + 0.70 * ndl2) * uLightStrength[i] * 0.72;
+  }
+
   float fog = smoothstep(uFogNear, uFogFar, distance(vWorld, cameraPosition));
   col = mix(col, uFogColor, fog);
   col = aces(col);
@@ -61,6 +76,11 @@ export function createWaterMaterial(tint = [0.08, 0.38, 0.58]) {
     uniforms: {
       uTime: { value: 0 },
       uTint: { value: new THREE.Color(tint[0], tint[1], tint[2]) },
+      uLightCount: { value: 0 },
+      uLightPos: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+      uLightColor: { value: Array.from({ length: 4 }, () => new THREE.Color()) },
+      uLightRange: { value: new Float32Array(4) },
+      uLightStrength: { value: new Float32Array(4) },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uSunColor: { value: new THREE.Color(1, 1, 1) },
       uAmbColor: { value: new THREE.Color(0.3, 0.4, 0.5) },
