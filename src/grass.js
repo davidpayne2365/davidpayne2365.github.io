@@ -1,13 +1,12 @@
-// A high-density instanced prairie field. Several curved blades grow from
-// every grass block around the player, with individual height, width, tint,
-// phase and wind response. One draw call.
+// A high-density instanced prairie field. Lush, multi-blade tufts grow densely
+// across every grass block with natural height variation, wind sway and soft shading.
 import * as THREE from '../public/vendor/three.module.js';
 import { BLOCKS } from './blocks.js';
 
 const HEIGHT = 64;
 const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
-const MAX_BLADES = 60000;
-const RADIUS = 26;
+const MAX_BLADES = 75000;
+const RADIUS = 28;
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -21,15 +20,15 @@ function bladeGeometry() {
     const base = positions.length / 3;
     for (let i = 0; i <= SEG; i++) {
       const t = i / SEG;
-      const half = 0.5 * Math.pow(1 - t, 0.78);
-      const curve = Math.sin(t * Math.PI * 0.5) * 0.06;
+      const half = 0.5 * Math.pow(1 - t, 0.65);
+      const curve = Math.sin(t * Math.PI * 0.5) * 0.08;
       for (const side of [-1, 1]) {
         const x = side * half;
         const z = curve;
         const px = rotate ? z : x;
         const pz = rotate ? -x : z;
         positions.push(px, t, pz);
-        normals.push(rotate ? 1 : 0, 0.15, rotate ? 0 : 1);
+        normals.push(rotate ? 1 : 0, 0.2, rotate ? 0 : 1);
         uvs.push(side > 0 ? 1 : 0, t);
       }
     }
@@ -92,11 +91,11 @@ void main() {
   vec3 pos = position;
   float h = uv.y;
   vec3 base = instanceMatrix[3].xyz;
-  float gust = 0.55 + 0.45 * sin(uTime * 0.68 + base.x * 0.045 + base.z * 0.037);
-  float sway = sin(uTime * 1.65 + aPhase + base.x * 0.31 + base.z * 0.27) * 0.075
-            + sin(uTime * 3.55 + aPhase * 1.7) * 0.028;
-  pos.x += sway * (0.55 + gust * 0.45) * h * h;
-  pos.z += cos(uTime * 1.25 + aPhase * 0.8) * 0.038 * h * h * (0.6 + gust * 0.4);
+  float gust = 0.55 + 0.45 * sin(uTime * 0.72 + base.x * 0.045 + base.z * 0.037);
+  float sway = sin(uTime * 1.85 + aPhase + base.x * 0.35 + base.z * 0.29) * 0.09
+            + sin(uTime * 3.8 + aPhase * 1.7) * 0.032;
+  pos.x += sway * (0.5 + gust * 0.5) * h * h;
+  pos.z += cos(uTime * 1.35 + aPhase * 0.8) * 0.045 * h * h * (0.6 + gust * 0.4);
   vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
   vWorld = wp.xyz;
   vH = h;
@@ -121,14 +120,14 @@ vec3 aces(vec3 x) {
 void main() {
   vec3 n = normalize(vNormal);
   float ndl = max(dot(n, uSunDir), 0.0);
-  float back = pow(max(dot(-n, uSunDir), 0.0), 2.0) * 0.38;
-  vec3 base = vTint * (0.46 + 0.30 * vH);
-  vec3 tip = vTint * (1.00 + 0.24 * vH);
-  vec3 col = mix(base, tip, smoothstep(0.08, 1.0, vH));
-  col *= uAmbColor * 0.78 + uSunColor * (ndl * 0.85 + back);
+  float back = pow(max(dot(-n, uSunDir), 0.0), 2.0) * 0.42;
+  vec3 base = vTint * (0.35 + 0.28 * vH);
+  vec3 tip = vTint * (1.10 + 0.32 * vH);
+  vec3 col = mix(base, tip, smoothstep(0.04, 0.95, vH));
+  col *= uAmbColor * 0.82 + uSunColor * (ndl * 0.90 + back);
   float fog = smoothstep(uFogNear, uFogFar, vFog);
   col = mix(col, uFogColor, fog);
-  col = aces(col * 1.12);
+  col = aces(col * 1.15);
   gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`,
       side: THREE.DoubleSide,
@@ -172,27 +171,28 @@ void main() {
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const palettes = [
-      [0.30, 0.49, 0.18], [0.36, 0.56, 0.21], [0.41, 0.60, 0.23],
-      [0.27, 0.45, 0.16], [0.48, 0.55, 0.23], [0.33, 0.51, 0.17],
-      [0.52, 0.57, 0.26],
+      [0.26, 0.46, 0.14], [0.32, 0.54, 0.18], [0.38, 0.59, 0.20],
+      [0.24, 0.42, 0.12], [0.45, 0.53, 0.21], [0.29, 0.49, 0.16],
+      [0.48, 0.56, 0.23], [0.35, 0.50, 0.15],
     ];
     for (let x = x0; x <= x1 && n < MAX_BLADES; x++) {
       for (let z = z0; z <= z1 && n < MAX_BLADES; z++) {
         const top = this.topAt(x, z, pos.y);
         if (top < 0) continue;
-        const count = 9 + Math.floor(hash(x, z, 1) * 6);
+        const count = 18 + Math.floor(hash(x, z, 1) * 12);
         const clumpAngle = hash(x, z, 2) * Math.PI * 2;
-        const clumpR = 0.05 + hash(x, z, 3) * 0.28;
+        const clumpR = 0.04 + hash(x, z, 3) * 0.32;
         for (let k = 0; k < count && n < MAX_BLADES; k++) {
           const r1 = hash(x, z, 10 + k);
           const r2 = hash(x, z, 30 + k);
           const r3 = hash(x, z, 50 + k);
-          const twin = k % 2;
-          const angle = clumpAngle + twin * Math.PI + (r1 - 0.5) * 1.25;
-          const radius = clumpR + r2 * 0.17;
-          let height = 0.16 + r3 * 0.42;
-          if (r1 > 0.94) height = 0.62 + r2 * 0.26;
-          const width = 0.012 + r2 * 0.024;
+          const clump = k % 3;
+          const angle = clumpAngle + clump * (Math.PI * 0.66) + (r1 - 0.5) * 1.1;
+          const radius = clumpR + r2 * 0.18;
+          let height = 0.12 + r3 * 0.28;
+          if (r1 > 0.88) height = 0.35 + r2 * 0.25;
+          if (r1 > 0.97) height = 0.62 + r2 * 0.22;
+          const width = 0.015 + r2 * 0.030;
           p.set(
             x + 0.5 + Math.cos(angle) * radius,
             top,
@@ -207,8 +207,8 @@ void main() {
           this.mesh.setMatrixAt(n, this.dummy.matrix);
           this.phase[n] = hash(x, z, 90 + k) * Math.PI * 2;
           const tint = palettes[Math.floor(hash(x, z, 110 + k) * palettes.length)];
-          const dry = hash(x, z, 130 + k) > 0.94;
-          const tr = dry ? [0.52, 0.47, 0.23] : tint;
+          const dry = hash(x, z, 130 + k) > 0.92;
+          const tr = dry ? [0.55, 0.48, 0.25] : tint;
           this.tints[n * 3] = tr[0];
           this.tints[n * 3 + 1] = tr[1];
           this.tints[n * 3 + 2] = tr[2];
