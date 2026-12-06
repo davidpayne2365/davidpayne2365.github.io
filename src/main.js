@@ -401,7 +401,7 @@ function buildGlowField(points) {
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.PointsMaterial({
     map: tex, color: 0x9fe8ff, size: 2.5, transparent: true, opacity: 0.85,
-    depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     sizeAttenuation: true, fog: false,
   });
   glowField = new THREE.Points(geo, mat);
