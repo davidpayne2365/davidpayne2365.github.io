@@ -12,6 +12,7 @@ import { AudioEngine } from './audio.js';
 const SAVE_KEY = 'skyforge.flatlands.v1';
 const DAY_LENGTH = 600;              // seconds for a full 24h cycle
 const MAX_PARTICLES = 220;
+const REACH = 10;                    // blocks (was 7) — place and mine a little further
 
 const canvas = document.getElementById('view');
 const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -420,7 +421,7 @@ function updateTarget(dt) {
   }
 
   camera.getWorldDirection(dir);
-  target = world.raycast(camera.position, dir, 7);
+  target = world.raycast(camera.position, dir, REACH);
 
   if (!target) {
     highlight.visible = false;
@@ -483,7 +484,7 @@ function breakBlock(t, id) {
 function placeBlock() {
   if (!entered || inputLocked || placeCooldown > 0) return;
   camera.getWorldDirection(dir);
-  const hit = world.raycast(camera.position, dir, 7);
+  const hit = world.raycast(camera.position, dir, REACH);
   if (!hit) return;
 
   const x = hit.x + hit.nx;
