@@ -124,6 +124,11 @@ hud = new HUD({
     hud.toast(mode === 'auto' ? 'Weather: automatic' : `Weather: ${mode}`, 1500);
   },
   onSound: toggleSound,
+  onAutoStep: (on) => {
+    player.autoStep = on;
+    dirtySave = true;
+    hud.toast(on ? 'Auto step on' : 'Auto step off', 1200);
+  },
   onFly: setFly,
   onRespawn: () => { player.respawn(); dirtySave = true; hud.toast('Back at spawn'); },
   onReset: resetWorld,
@@ -1075,6 +1080,7 @@ function readSave() {
   }
   if (Number.isFinite(d.yaw)) player.yaw = d.yaw;
   if (Number.isFinite(d.pitch)) player.pitch = Math.max(-1.5, Math.min(1.5, d.pitch));
+  if (d.autoStep === false) { player.autoStep = false; hud.setAutoStep(false); }
   if (d.fly) { player.flying = true; hud.setFly(true); }
   if (typeof d.sound === 'boolean') { soundOn = d.sound; hud.setSound(soundOn); }
 }
@@ -1095,6 +1101,7 @@ function saveNow() {
       pos: [player.pos.x, player.pos.y, player.pos.z],
       yaw: player.yaw,
       pitch: player.pitch,
+      autoStep: player.autoStep,
       fly: player.flying,
       sound: soundOn,
     };

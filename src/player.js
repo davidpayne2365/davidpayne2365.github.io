@@ -23,6 +23,7 @@ export class Player {
     this.fov = 74;
     this._prevJump = false;
     this.stepLag = 0;
+    this.autoStep = true;
     this.spawn = SPAWN.clone();
   }
 
@@ -54,7 +55,7 @@ export class Player {
 
       // Auto-step: if the obstacle is exactly one block high and there is
       // headroom, lift the player onto it and keep walking.
-      if (!this.flying && this.onGround && axis !== 'y') {
+      if (this.autoStep && !this.flying && this.onGround && axis !== 'y') {
         const oldY = this.pos.y;
         this.pos.y += 1.0;
         this.pos[axis] += inc;

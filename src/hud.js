@@ -15,6 +15,7 @@ export class HUD {
     this.selected = 0;
     this.menuOpen = false;
     this.coordsOn = false;
+    this.autoStepOn = true;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -55,6 +56,7 @@ export class HUD {
       nightSeg: document.getElementById('nightSeg'),
       weatherSeg: document.getElementById('weatherSeg'),
       flyBtn: document.getElementById('flyBtn'),
+      autoStepBtn: document.getElementById('autoStepBtn'),
       coordsBtn: document.getElementById('coordsBtn'),
       resetBtn: document.getElementById('resetBtn'),
       respawnBtn: document.getElementById('respawnBtn'),
@@ -545,6 +547,11 @@ export class HUD {
       this.el.flyBtn.setAttribute('aria-pressed', String(this.flyOn));
       this.o.onFly?.(this.flyOn);
     });
+    this.el.autoStepBtn.addEventListener('click', () => {
+      this.autoStepOn = !this.autoStepOn;
+      this.el.autoStepBtn.setAttribute('aria-pressed', String(this.autoStepOn));
+      this.o.onAutoStep?.(this.autoStepOn);
+    });
     this.el.coordsBtn.addEventListener('click', () => {
       this.coordsOn = !this.coordsOn;
       this.el.coordsBtn.setAttribute('aria-pressed', String(this.coordsOn));
@@ -596,6 +603,11 @@ export class HUD {
     this.el.flyBtn.setAttribute('aria-pressed', String(on));
     this.el.downBtn.classList.toggle('hidden', !on);
     if (!on) this.input.sneak = false;
+  }
+
+  setAutoStep(on) {
+    this.autoStepOn = on;
+    this.el.autoStepBtn.setAttribute('aria-pressed', String(on));
   }
 
   setCoords(on) {

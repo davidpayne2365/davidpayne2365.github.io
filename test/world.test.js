@@ -154,6 +154,14 @@ for (let i = 0; i < 90; i++) stepper.update(1 / 60, stepInput);
 assert.ok(stepper.pos.y > 9.8, 'steps onto a one-block ledge');
 assert.ok(stepper.pos.z < -0.1, 'keeps walking on top');
 
+// With auto-step off, the same ledge stops the player.
+stepper.autoStep = false;
+stepper.pos.set(0.5, 9.001, 0.5);
+stepper.vel.set(0, 0, 0);
+for (let i = 0; i < 90; i++) stepper.update(1 / 60, stepInput);
+assert.ok(Math.abs(stepper.pos.y - 9.001) < 0.1, 'ledge stops the player when auto-step is off');
+assert.ok(stepper.pos.z > 0.2, 'stays in front of the ledge');
+
 console.log('· living sky');
 const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 1000);
 camera.position.set(0, 10, 0);
