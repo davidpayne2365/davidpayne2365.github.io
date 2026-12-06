@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08120c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Skyforge Flatlands — a mobile-first voxel world with HD photo blocks, real skies and living weather.">
+<title>Skyforge · Flatlands</title>
+<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Voxel world"></canvas>
+
+<!-- ══════════════ Loading ══════════════ -->
+<div id="loading">
+  <div class="load-sky" aria-hidden="true">
+    <div class="load-sun"></div>
+    <div class="load-cloud c1"></div>
+    <div class="load-cloud c2"></div>
+    <div class="load-cloud c3"></div>
+    <div class="load-haze"></div>
+  </div>
+  <div class="load-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span>
+      </div>
+      <h1>SKYFORGE</h1>
+      <p>FLATLANDS</p>
+    </div>
+    <div class="load-bar"><i id="loadFill"></i></div>
+    <div class="load-status" id="loadStatus">Waking the world…</div>
+    <button id="enterBtn" class="enter hidden" type="button">Enter world</button>
+    <div class="load-note">HD photo blocks · real skies · living weather</div>
+  </div>
+  <div class="load-grain" aria-hidden="true"></div>
+</div>
+
+<!-- ══════════════ HUD ══════════════ -->
+<div id="hud" class="hidden" aria-hidden="false">
+  <div class="topbar">
+    <div class="pill status" id="statusPill">
+      <span id="skyIcon" class="sky-icon">☀</span>
+      <span id="clock">09:00</span>
+      <span class="dot"></span>
+      <span id="weatherLabel">Clear</span>
+    </div>
+    <div class="top-actions">
+      <button id="soundBtn" class="iconbtn" type="button" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24" class="ico-sound"><path d="M4 9v6h3l4 3.5v-13L7 9H4z"/><path class="wave" d="M15 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M17.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button id="menuBtn" class="iconbtn" type="button" aria-label="Open menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="crosshair" aria-hidden="true"><i></i><b></b><b></b><b></b><b></b></div>
+  <div id="mineMeter" class="mine-meter" aria-hidden="true"><i></i></div>
+  <div id="coords" class="coords hidden"></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <div class="bottom-left">
+    <div id="joystick" class="joystick" aria-label="Movement joystick">
+      <div class="joy-ring"></div>
+      <div class="joy-cross"></div>
+      <div id="stick" class="stick"></div>
+    </div>
+  </div>
+
+  <div class="bottom-center">
+    <div id="hotbar" class="hotbar" role="toolbar" aria-label="Hotbar"></div>
+  </div>
+
+  <div class="bottom-right">
+    <div class="actions">
+      <div class="action-row">
+        <button id="placeBtn" class="act" type="button" aria-label="Place block">
+          <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <span>Place</span>
+        </button>
+        <button id="mineBtn" class="act" type="button" aria-label="Mine block">
+          <svg viewBox="0 0 24 24"><path d="M4 20l7-7"/><path d="M9.5 8.5L14 4c3 0 5.5 1.5 6.5 4-2.5-1-5-.5-7 1.5"/><path d="M9 6.5c1.5-2 4-2.5 6-1"/></svg>
+          <span>Mine</span>
+        </button>
+      </div>
+      <button id="downBtn" class="act down hidden" type="button" aria-label="Fly down">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+      </button>
+      <button id="jumpBtn" class="act jump" type="button" aria-label="Jump or fly up">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ Menu ══════════════ -->
+<div id="menu" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="panel">
+    <header class="panel-head">
+      <div>
+        <h2>Skyforge</h2>
+        <p>Flatlands · your world</p>
+      </div>
+      <button id="closeMenu" class="iconbtn" type="button" aria-label="Close menu">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <section class="group">
+      <div class="group-label">Sky</div>
+      <div class="seg" id="skySeg" data-value="auto">
+        <button data-value="auto" class="on" type="button">Auto</button>
+        <button data-value="day" type="button">Day</button>
+        <button data-value="sunset" type="button">Golden</button>
+        <button data-value="night" type="button">Night</button>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-label">Weather</div>
+      <div class="seg" id="weatherSeg" data-value="auto">
+        <button data-value="auto" class="on" type="button">Auto</button>
+        <button data-value="clear" type="button">Clear</button>
+        <button data-value="rain" type="button">Rain</button>
+        <button data-value="storm" type="button">Storm</button>
+        <button data-value="snow" type="button">Snow</button>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-label">Options</div>
+      <div class="opt-grid">
+        <button id="flyBtn" class="opt" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M3 12l7-2 2-6 2 6 7 2-7 2-2 6-2-6-7-2z"/></svg>
+          <span>Fly mode</span><i class="switch"></i>
+        </button>
+        <button id="coordsBtn" class="opt" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span>Coordinates</span><i class="switch"></i>
+        </button>
+        <button id="soundBtn2" class="opt" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h3l4 3.5v-13L7 9H4z"/><path d="M15 8.5a5 5 0 0 1 0 7"/></svg>
+          <span>Sound</span><i class="switch"></i>
+        </button>
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="group-label">This world</div>
+      <div class="stats" id="menuStats">
+        <div><span>Position</span><b id="statPos">0, 9, 0</b></div>
+        <div><span>World edits</span><b id="statBlocks">0</b></div>
+        <div><span>Time</span><b id="statTime">09:00</b></div>
+      </div>
+      <div class="menu-actions">
+        <button id="respawnBtn" class="ghost" type="button">Respawn</button>
+        <button id="resetBtn" class="danger" type="button">Reset world</button>
+      </div>
+    </section>
+
+    <section class="help">
+      <div><kbd>WASD</kbd> move</div><div><kbd>Mouse</kbd> look</div>
+      <div><kbd>LMB</kbd> mine</div><div><kbd>RMB</kbd> place</div>
+      <div><kbd>Space</kbd> jump</div><div><kbd>Shift</kbd> sprint</div>
+      <div><kbd>1–9</kbd> blocks</div><div><kbd>F</kbd> fly</div>
+      <div><kbd>C</kbd> descend</div><div><kbd>Esc</kbd> menu</div>
+    </section>
+    <p class="fineprint">Photo blocks from your Skyforge Wilds texture library · skies from Poly Haven (CC0)</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const show = (message) => {
+    const s = document.getElementById('loadStatus');
+    if (!s) return;
+    s.textContent = message;
+    s.style.color = '#ffb0a0';
+    s.style.maxWidth = '46ch';
+  };
+  window.addEventListener('error', (e) => {
+    if (e && e.message) show('Could not load: ' + e.message);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e && e.reason;
+    show('Could not start: ' + (r && r.message ? r.message : String(r || 'unknown error')));
+  });
+})();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "skyforge-flatlands",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mobile-first flat voxel world with HD photo blocks, real skies and living weather.",
+  "scripts": {
+    "start": "node server.js 5173",
+    "test": "node test/world.test.js"
+  }
+}

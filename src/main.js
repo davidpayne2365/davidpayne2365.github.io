@@ -1,0 +1,845 @@
+// Skyforge · Flatlands — game bootstrap, input, interactions and main loop.
+import * as THREE from '../public/vendor/three.module.js';
+import { BLOCKS, HOTBAR } from './blocks.js';
+import { buildBlockTextures } from './textures.js';
+import { World, HEIGHT } from './world.js';
+import { Player } from './player.js';
+import { Sky } from './sky.js';
+import { Weather } from './weather.js';
+import { HUD } from './hud.js';
+import { AudioEngine } from './audio.js';
+
+const SAVE_KEY = 'skyforge.flatlands.v1';
+const DAY_LENGTH = 600;              // seconds for a full 24h cycle
+const MAX_PARTICLES = 220;
+
+const canvas = document.getElementById('view');
+const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+
+let renderer, scene, camera, world, player, sky, weather, hud, audio, worldMat;
+let particles, highlight;
+let entered = false, inputLocked = false;
+let skyMode = 'auto', timeOfDay = 8.6;
+let soundOn = true;
+let inv = {};
+let dirtySave = false, saveClock = 0, ignoreSave = false;
+let miningHeld = false, mineProgress = 0, mineKey = '', placeCooldown = 0, bedrockToastAt = 0;
+let target = null;
+let lookPointer = null;
+let mouseFallback = null;
+let lastJumpTap = 0;
+let wakeLock = null;
+
+const keys = new Set();
+const dir = new THREE.Vector3();
+const ZERO_INPUT = { forward: 0, strafe: 0, jump: false, sprint: false, sneak: false };
+const WHITE = new THREE.Color(1, 1, 1);
+let lastWeather = null, lastEnv = null;
+
+/* ───────────────────────── particles ───────────────────────── */
+const pData = [];
+const pTmp = {
+  matrix: new THREE.Matrix4(),
+  quat: new THREE.Quaternion(),
+  scale: new THREE.Vector3(),
+  euler: new THREE.Euler(),
+};
+let pCursor = 0;
+
+/* ───────────────────────── boot ───────────────────────── */
+hud = new HUD({
+  onSelect: selectSlot,
+  onPlace: placeBlock,
+  onMineStart: () => { miningHeld = true; },
+  onMineEnd: () => { miningHeld = false; },
+  onJump: onJumpPress,
+  onMenu: (open) => {
+    inputLocked = open;
+    if (open) {
+      miningHeld = false;
+      mineProgress = 0;
+      try { document.exitPointerLock?.(); } catch { /* ignore */ }
+      hud.setStatus({ ...statusData(), force: true });
+    }
+  },
+  onSky: (mode) => {
+    skyMode = mode;
+    if (mode === 'day') timeOfDay = 12;
+    else if (mode === 'sunset') timeOfDay = 18.05;
+    else if (mode === 'night') timeOfDay = 0.5;
+    dirtySave = true;
+    hud.toast(mode === 'auto' ? 'Sky: day & night cycle' : `Sky: ${mode === 'sunset' ? 'golden hour' : mode}`, 1500);
+  },
+  onWeather: (mode) => {
+    weather.setMode(mode);
+    dirtySave = true;
+    hud.toast(mode === 'auto' ? 'Weather: automatic' : `Weather: ${mode}`, 1500);
+  },
+  onSound: toggleSound,
+  onFly: setFly,
+  onRespawn: () => { player.respawn(); dirtySave = true; hud.toast('Back at spawn'); },
+  onReset: resetWorld,
+  onEnter: enterWorld,
+});
+
+boot();
+
+async function boot() {
+  try {
+    if (!window.WebGL2RenderingContext) {
+      hud.showError('This world needs WebGL 2. Try a newer browser.');
+      return;
+    }
+
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.6 : 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setClearColor(0x0a1420, 1);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.05, 600);
+    camera.rotation.order = 'YXZ';
+    scene.add(camera);
+
+    audio = new AudioEngine();
+
+    hud.setProgress(0.015, 'Loading HD photo blocks…');
+    const { texture, colors } = await buildBlockTextures(renderer, (p) => {
+      hud.setProgress(0.015 + p * 0.3, 'Loading HD photo blocks…');
+    });
+    window.__blockColors = colors;
+    worldMat = makeWorldMaterial(texture);
+
+    hud.setProgress(0.33, 'Bringing in the sky…');
+    sky = new Sky(scene);
+    await sky.load((p) => {
+      hud.setProgress(0.33 + p * 0.5, 'Bringing in the sky…');
+    });
+
+    world = new World(scene, worldMat, 6);
+    player = new Player(world);
+    readSave();
+    hud.setInventory(inv);
+    hud.setSelected(hud.selected);
+    hud.setSkyMode(skyMode);
+    hud.setWeatherMode('auto');
+
+    hud.setProgress(0.84, 'Planting the flatlands…');
+    buildParticles();
+    buildHighlight();
+
+    weather = new Weather(scene, audio, renderer.getPixelRatio());
+    const pendingWeather = window.__pendingWeather || 'auto';
+    delete window.__pendingWeather;
+    weather.setMode(pendingWeather);
+    hud.setWeatherMode(pendingWeather);
+
+    world.refreshAround(player.pos, true);
+    let guard = 0;
+    while (world.queue.length && guard++ < 50) world.update(player.pos, 40);
+    if (player.collides(player.pos.x, player.pos.y, player.pos.z)) player.respawn();
+    player.applyCamera(camera);
+
+    hud.setProgress(1, 'Ready');
+    hud.setInventory(inv);
+    hud.setSelected(hud.selected);
+    bindInput();
+    onResize();
+    window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    window.addEventListener('pagehide', () => saveNow());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveNow();
+      else if (entered) { audio.resume(); requestWakeLock(); }
+    });
+
+    hud.setReady();
+    last = performance.now();
+    requestAnimationFrame(loop);
+  } catch (err) {
+    console.error(err);
+    hud?.showError('Could not start the world. ' + (err?.message || ''));
+  }
+}
+
+/* ───────────────────────── world material ───────────────────────── */
+function makeWorldMaterial(atlas) {
+  const uniforms = {
+    uAtlas: { value: atlas },
+    uSunDir: { value: new THREE.Vector3(0.4, 0.9, 0.3).normalize() },
+    uSunColor: { value: new THREE.Color(1.0, 0.97, 0.9) },
+    uAmbColor: { value: new THREE.Color(0.42, 0.56, 0.76) },
+    uFogColor: { value: new THREE.Color(0.62, 0.74, 0.86) },
+    uFogNear: { value: 34 },
+    uFogFar: { value: 96 },
+  };
+
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms,
+    vertexShader: /* glsl */`
+precision highp float;
+uniform mat4 modelMatrix;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+in float layer;
+in float ao;
+out vec2 vUv;
+out float vLayer;
+out vec3 vNormal;
+out vec3 vWorld;
+out float vAo;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorld = wp.xyz;
+  vUv = uv;
+  vLayer = layer;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vAo = ao;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: /* glsl */`
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uAtlas;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmbColor;
+uniform vec3 uFogColor;
+uniform vec3 cameraPosition;
+uniform float uFogNear;
+uniform float uFogFar;
+in vec2 vUv;
+in float vLayer;
+in vec3 vNormal;
+in vec3 vWorld;
+in float vAo;
+out vec4 fragColor;
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+  vec3 tex = texture(uAtlas, vec3(vUv, vLayer)).rgb;
+  tex = pow(tex, vec3(2.2));
+
+  vec3 n = normalize(vNormal);
+  float ndl = max(dot(n, uSunDir), 0.0);
+  float skyUp = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 light = uAmbColor * (0.58 + 0.42 * skyUp) + uSunColor * ndl;
+
+  vec3 col = tex * light * vAo;
+  float dist = distance(vWorld, cameraPosition);
+  float fog = smoothstep(uFogNear, uFogFar, dist);
+  col = mix(col, uFogColor, fog);
+
+  col = aces(col * 1.08);
+  col = pow(col, vec3(1.0 / 2.2));
+  col += (hash(gl_FragCoord.xy) - 0.5) * 0.0022;
+  fragColor = vec4(col, 1.0);
+}`,
+  });
+  return mat;
+}
+
+/* ───────────────────────── particles + selection ───────────────────────── */
+function buildParticles() {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  particles = new THREE.InstancedMesh(geo, mat, MAX_PARTICLES);
+  particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  particles.frustumCulled = false;
+  particles.renderOrder = 4;
+  particles.count = MAX_PARTICLES;
+
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const white = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    particles.setMatrixAt(i, zero);
+    particles.setColorAt(i, white);
+    pData.push({
+      life: 0, maxLife: 1, size: 0.1,
+      pos: new THREE.Vector3(), vel: new THREE.Vector3(),
+      rot: new THREE.Euler(), spin: new THREE.Vector3(),
+    });
+  }
+  particles.instanceMatrix.needsUpdate = true;
+  particles.instanceColor.needsUpdate = true;
+  scene.add(particles);
+}
+
+function buildHighlight() {
+  const box = new THREE.BoxGeometry(1.008, 1.008, 1.008);
+  const edges = new THREE.EdgesGeometry(box);
+  highlight = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, depthTest: true,
+  }));
+  highlight.frustumCulled = false;
+  highlight.renderOrder = 3;
+  highlight.visible = false;
+  scene.add(highlight);
+}
+
+function spawnBurst(x, y, z, rgb, count = 12, power = 1) {
+  if (!particles) return;
+  const color = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+  for (let i = 0; i < count; i++) {
+    const p = pData[pCursor];
+    p.pos.set(
+      x + (Math.random() - 0.5) * 0.72,
+      y + (Math.random() - 0.5) * 0.72,
+      z + (Math.random() - 0.5) * 0.72
+    );
+    p.vel.set(
+      (Math.random() - 0.5) * 3.2 * power,
+      (0.8 + Math.random() * 3.8) * power,
+      (Math.random() - 0.5) * 3.2 * power
+    );
+    p.life = p.maxLife = 0.45 + Math.random() * 0.55;
+    p.size = 0.055 + Math.random() * 0.11;
+    p.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    p.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+    particles.setColorAt(pCursor, color);
+    pCursor = (pCursor + 1) % MAX_PARTICLES;
+  }
+  particles.instanceColor.needsUpdate = true;
+}
+
+function updateParticles(dt) {
+  if (!particles) return;
+  let any = false;
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    const p = pData[i];
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) {
+      pTmp.matrix.makeScale(0, 0, 0);
+      particles.setMatrixAt(i, pTmp.matrix);
+      any = true;
+      continue;
+    }
+    p.vel.y -= 22 * dt;
+    p.pos.addScaledVector(p.vel, dt);
+    p.rot.x += p.spin.x * dt;
+    p.rot.y += p.spin.y * dt;
+    p.rot.z += p.spin.z * dt;
+    const t = p.life / p.maxLife;
+    const s = p.size * Math.min(1, t * 2.3);
+    pTmp.euler.copy(p.rot);
+    pTmp.quat.setFromEuler(pTmp.euler);
+    pTmp.scale.set(s, s, s);
+    pTmp.matrix.compose(p.pos, pTmp.quat, pTmp.scale);
+    particles.setMatrixAt(i, pTmp.matrix);
+    any = true;
+  }
+  if (any) particles.instanceMatrix.needsUpdate = true;
+}
+
+/* ───────────────────────── loop ───────────────────────── */
+let last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+
+  if (skyMode === 'auto') timeOfDay = (timeOfDay + (dt * 24) / DAY_LENGTH) % 24;
+
+  if (entered && !inputLocked) player.update(dt, readInput());
+  player.applyCamera(camera);
+
+  const w = weather.update(dt, camera);
+  const env = sky.update(dt, camera, {
+    timeOfDay,
+    mode: skyMode,
+    storm: w.storm,
+    snow: w.snow,
+    flash: w.flash,
+  });
+  lastWeather = w;
+  lastEnv = env;
+  applyLighting(env, w);
+
+  world.update(player.pos, 3);
+  placeCooldown = Math.max(0, placeCooldown - dt);
+  updateTarget(dt);
+  updateParticles(dt);
+
+  hud.setStatus(statusData(w, env));
+
+  saveClock += dt;
+  if (dirtySave && saveClock > 4) saveNow();
+
+  renderer.render(scene, camera);
+}
+
+function statusData(w = lastWeather, env = lastEnv) {
+  return {
+    timeOfDay,
+    weather: w || { label: 'Clear', rain: 0, storm: 0, snow: 0 },
+    night: env ? env.weights.z > 0.55 : false,
+    pos: player?.pos,
+    blocks: world?.blockChanges || 0,
+  };
+}
+
+function applyLighting(env, w) {
+  const u = worldMat.uniforms;
+  u.uSunDir.value.copy(env.lightDir);
+  u.uSunColor.value.copy(env.sunColor).multiplyScalar((1 - w.storm * 0.42) * (1 + w.flash * 2.4));
+  u.uAmbColor.value.copy(env.ambColor).multiplyScalar((1 - w.storm * 0.2) * (1 + w.flash * 1.7));
+  u.uFogColor.value.copy(env.fogColor).lerp(WHITE, w.flash * 0.16);
+  u.uFogNear.value = env.fogNear;
+  u.uFogFar.value = env.fogFar;
+}
+
+/* ───────────────────────── targeting / mining / placing ───────────────────────── */
+function updateTarget(dt) {
+  if (!entered || inputLocked) {
+    target = null;
+    miningHeld = false;
+    highlight.visible = false;
+    hud.setMineProgress(0);
+    return;
+  }
+
+  camera.getWorldDirection(dir);
+  target = world.raycast(camera.position, dir, 7);
+
+  if (!target) {
+    highlight.visible = false;
+    mineProgress = 0;
+    mineKey = '';
+    hud.setMineProgress(0);
+    return;
+  }
+
+  const id = world.getBlock(target.x, target.y, target.z);
+  if (!id) {
+    target = null;
+    highlight.visible = false;
+    return;
+  }
+
+  highlight.visible = true;
+  highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
+
+  const block = BLOCKS[id];
+  if (miningHeld) {
+    if (block.breakable === false) {
+      mineProgress = 0;
+      if (performance.now() > bedrockToastAt) {
+        bedrockToastAt = performance.now() + 5000;
+        hud.toast('Bedrock can’t be broken');
+      }
+    } else {
+      const key = `${target.x},${target.y},${target.z}`;
+      if (key !== mineKey) { mineKey = key; mineProgress = 0; }
+      mineProgress += dt / Math.max(0.12, block.hardness ?? 0.5);
+      if (mineProgress >= 1) {
+        breakBlock(target, id);
+        mineProgress = 0;
+        mineKey = '';
+      }
+    }
+  } else {
+    mineProgress = 0;
+    mineKey = '';
+  }
+
+  hud.setMineProgress(miningHeld ? mineProgress : 0);
+  const glow = Math.min(1, mineProgress);
+  highlight.material.color.setRGB(1, 1 - 0.55 * glow, 1 - 0.85 * glow);
+}
+
+function breakBlock(t, id) {
+  const block = BLOCKS[id];
+  if (!block || block.breakable === false) return;
+  if (!world.setBlock(t.x, t.y, t.z, 0)) return;
+  inv[id] = Math.min(999, (inv[id] || 0) + 1);
+  hud.setInventory(inv);
+  const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
+  spawnBurst(t.x + 0.5, t.y + 0.5, t.z + 0.5, color, 14, 1);
+  audio.dig((color[0] + color[1] + color[2]) / 3);
+  dirtySave = true;
+}
+
+function placeBlock() {
+  if (!entered || inputLocked || placeCooldown > 0) return;
+  camera.getWorldDirection(dir);
+  const hit = world.raycast(camera.position, dir, 7);
+  if (!hit) return;
+
+  const x = hit.x + hit.nx;
+  const y = hit.y + hit.ny;
+  const z = hit.z + hit.nz;
+  if (y < 0 || y >= HEIGHT) return;
+  if (world.getBlock(x, y, z)) return;
+
+  const block = HOTBAR[hud.selected];
+  if ((inv[block.id] || 0) <= 0) {
+    hud.toast(`No ${block.name} left — mine some first`);
+    return;
+  }
+  if (blockIntersectsPlayer(x, y, z)) return;
+
+  if (!world.setBlock(x, y, z, block.id)) return;
+  inv[block.id] -= 1;
+  hud.setInventory(inv);
+  const color = window.__blockColors?.[block.layers[1]] || [0.55, 0.55, 0.5];
+  spawnBurst(x + 0.5, y + 0.5, z + 0.5, color, 7, 0.55);
+  audio.place();
+  placeCooldown = 0.16;
+  dirtySave = true;
+}
+
+function blockIntersectsPlayer(bx, by, bz) {
+  const p = player.pos;
+  const r = 0.3, h = 1.8;
+  return (
+    bx + 1 > p.x - r && bx < p.x + r &&
+    by + 1 > p.y && by < p.y + h &&
+    bz + 1 > p.z - r && bz < p.z + r
+  );
+}
+
+/* ───────────────────────── input ───────────────────────── */
+function readInput() {
+  if (!entered || inputLocked) return ZERO_INPUT;
+  const k = keys;
+  const fk = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+  const sk = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+  const forward = Math.max(-1, Math.min(1, fk + hud.input.forward));
+  const strafe = Math.max(-1, Math.min(1, sk + hud.input.strafe));
+  return {
+    forward,
+    strafe,
+    jump: k.has('Space') || hud.input.jump,
+    sprint: k.has('ShiftLeft') || k.has('ShiftRight') || hud.input.sprint,
+    sneak: k.has('KeyC') || k.has('ControlLeft') || hud.input.sneak,
+  };
+}
+
+function bindInput() {
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      if (!entered) return;
+      hud.setMenuOpen(!hud.menuOpen);
+      return;
+    }
+    if (e.code === 'KeyF' && !e.repeat && entered && !inputLocked) {
+      setFly(!player.flying);
+    }
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    keys.add(e.code);
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('blur', () => { keys.clear(); hud.releaseAll?.(); });
+
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas) {
+      miningHeld = false;
+      mineProgress = 0;
+    } else {
+      if (mouseFallback) {
+        clearTimeout(mouseFallback.timer);
+        mouseFallback = null;
+      }
+      miningHeld = false;
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!entered || inputLocked) return;
+    if (document.pointerLockElement === canvas) {
+      player.look(e.movementX || 0, e.movementY || 0, 0.0021);
+    }
+  });
+
+  document.addEventListener('mousedown', (e) => {
+    if (isTouch || !entered || inputLocked) return;
+    if (document.pointerLockElement !== canvas) return;
+    if (e.button === 0) miningHeld = true;
+    if (e.button === 2) { placeBlock(); e.preventDefault(); }
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (e.button === 0) miningHeld = false;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!entered || inputLocked) return;
+
+    if (e.pointerType === 'mouse') {
+      if (document.pointerLockElement !== canvas) {
+        try { canvas.requestPointerLock?.(); } catch { /* pointer lock may be blocked */ }
+        // Fallback for browsers that refuse pointer lock (e.g. a sandboxed preview):
+        // drag to look, tap to place, hold to mine — same as touch.
+        if (mouseFallback) return;
+        const now = performance.now();
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        mouseFallback = {
+          x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
+          t: now, dragging: false, held: false, timer: null,
+        };
+        mouseFallback.timer = setTimeout(() => {
+          if (mouseFallback && !mouseFallback.dragging && document.pointerLockElement !== canvas) {
+            mouseFallback.held = true;
+            miningHeld = true;
+          }
+        }, 270);
+        e.preventDefault();
+        return;
+      }
+      if (e.button === 0) miningHeld = true;
+      if (e.button === 2) { placeBlock(); e.preventDefault(); }
+      return;
+    }
+
+    if (lookPointer !== null) return;
+    const now = performance.now();
+    lookPointer = {
+      id: e.pointerId,
+      x: e.clientX, y: e.clientY,
+      sx: e.clientX, sy: e.clientY,
+      t: now,
+      dragging: false,
+      held: false,
+      timer: null,
+    };
+    lookPointer.timer = setTimeout(() => {
+      if (lookPointer && !lookPointer.dragging && !inputLocked) {
+        lookPointer.held = true;
+        miningHeld = true;
+      }
+    }, 270);
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && mouseFallback && document.pointerLockElement !== canvas) {
+      const mf = mouseFallback;
+      const dx = e.clientX - mf.x;
+      const dy = e.clientY - mf.y;
+      if (!mf.dragging && Math.hypot(e.clientX - mf.sx, e.clientY - mf.sy) > 8) {
+        mf.dragging = true;
+        clearTimeout(mf.timer);
+        if (mf.held) { mf.held = false; miningHeld = false; }
+      }
+      if (mf.dragging) player.look(dx, dy, 0.0032);
+      mf.x = e.clientX;
+      mf.y = e.clientY;
+      return;
+    }
+    const lp = lookPointer;
+    if (!lp || e.pointerId !== lp.id || !entered || inputLocked) return;
+    const dx = e.clientX - lp.x;
+    const dy = e.clientY - lp.y;
+    if (!lp.dragging && Math.hypot(e.clientX - lp.sx, e.clientY - lp.sy) > 8) {
+      lp.dragging = true;
+      clearTimeout(lp.timer);
+      if (lp.held) { lp.held = false; miningHeld = false; }
+    }
+    if (lp.dragging) player.look(dx, dy, 0.0043);
+    lp.x = e.clientX;
+    lp.y = e.clientY;
+  });
+
+  const endLook = (e) => {
+    if (e.pointerType === 'mouse' && mouseFallback) {
+      const mf = mouseFallback;
+      clearTimeout(mf.timer);
+      mouseFallback = null;
+      if (mf.held) miningHeld = false;
+      else if (!mf.dragging && performance.now() - mf.t < 270) placeBlock();
+      return;
+    }
+    const lp = lookPointer;
+    if (!lp || e.pointerId !== lp.id) return;
+    clearTimeout(lp.timer);
+    if (lp.held) {
+      miningHeld = false;
+    } else if (!lp.dragging && performance.now() - lp.t < 270) {
+      placeBlock();
+    }
+    lookPointer = null;
+  };
+  canvas.addEventListener('pointerup', endLook);
+  canvas.addEventListener('pointercancel', (e) => {
+    if (e.pointerType === 'mouse' && mouseFallback) {
+      clearTimeout(mouseFallback.timer);
+      mouseFallback = null;
+      miningHeld = false;
+      return;
+    }
+    const lp = lookPointer;
+    if (!lp || e.pointerId !== lp.id) return;
+    clearTimeout(lp.timer);
+    if (lp.held) miningHeld = false;
+    lookPointer = null;
+  });
+  canvas.addEventListener('lostpointercapture', (e) => {
+    const lp = lookPointer;
+    if (!lp || e.pointerId !== lp.id) return;
+    clearTimeout(lp.timer);
+    miningHeld = false;
+    lookPointer = null;
+  });
+
+  // Prevent iOS double-tap zoom / rubber-banding on the play field.
+  canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
+
+/* ───────────────────────── enter / options ───────────────────────── */
+function enterWorld() {
+  if (entered) return;
+  entered = true;
+  try { audio.init(); } catch (e) { console.warn('Audio unavailable', e); }
+  audio.setMuted(!soundOn);
+  hud.hideLoading();
+  hud.setStatus({ ...statusData(), force: true });
+
+  if (isTouch) {
+    try {
+      const fp = document.documentElement.requestFullscreen?.();
+      if (fp && fp.catch) fp.catch(() => {});
+    } catch { /* fullscreen may be blocked in a frame */ }
+    hud.toast('Drag to look · tap to place · hold to mine', 4200);
+  } else {
+    try {
+      const p = canvas.requestPointerLock?.();
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* ignore */ }
+    hud.toast('Click to capture the mouse · Esc for menu', 4200);
+  }
+  requestWakeLock();
+}
+
+function onJumpPress(down) {
+  if (!down) return;
+  const now = performance.now();
+  if (now - lastJumpTap < 310) setFly(!player.flying);
+  lastJumpTap = now;
+}
+
+function setFly(on) {
+  if (!player) return;
+  player.flying = on;
+  if (on) player.vel.y = 0;
+  hud.setFly(on);
+  hud.toast(on ? 'Fly mode on · jump to rise, descend button to sink' : 'Fly mode off', 1800);
+  dirtySave = true;
+}
+
+function toggleSound() {
+  const muted = audio.toggle();
+  soundOn = !muted;
+  hud.setSound(soundOn);
+  dirtySave = true;
+}
+
+function selectSlot(i) {
+  hud.setSelected(i);
+  hud.toast(HOTBAR[i].name, 800);
+  dirtySave = true;
+}
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+  } catch { /* not supported */ }
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.6 : 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  weather?.setPixelRatio(renderer.getPixelRatio());
+}
+
+/* ───────────────────────── save / load ───────────────────────── */
+function readSave() {
+  for (const b of HOTBAR) inv[b.id] = 64;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { d = null; }
+  if (!d || d.v !== 1) { hud.setSelected(0); return; }
+
+  if (Array.isArray(d.edits)) world.loadEdits(d.edits);
+  if (d.inv && typeof d.inv === 'object') {
+    for (const b of HOTBAR) {
+      const n = Number(d.inv[b.id]);
+      if (Number.isFinite(n)) inv[b.id] = Math.max(0, Math.min(999, n));
+    }
+  }
+  if (Number.isFinite(d.slot)) hud.setSelected(Math.max(0, Math.min(8, d.slot)));
+  if (Number.isFinite(d.time) && d.time >= 0 && d.time < 24) timeOfDay = d.time;
+  if (typeof d.sky === 'string' && ['auto', 'day', 'sunset', 'night'].includes(d.sky)) {
+    skyMode = d.sky;
+    if (skyMode === 'day') timeOfDay = 12;
+    else if (skyMode === 'sunset') timeOfDay = 18.05;
+    else if (skyMode === 'night') timeOfDay = 0.5;
+  }
+  if (typeof d.weather === 'string' && ['auto', 'clear', 'rain', 'storm', 'snow'].includes(d.weather)) {
+    // weather is created after readSave; remember it and apply below.
+    window.__pendingWeather = d.weather;
+  }
+  if (Array.isArray(d.pos) && d.pos.length === 3 && d.pos.every(Number.isFinite)) {
+    player.pos.set(d.pos[0], Math.max(1.001, Math.min(HEIGHT - 2, d.pos[1])), d.pos[2]);
+    player.vel.set(0, 0, 0);
+  }
+  if (Number.isFinite(d.yaw)) player.yaw = d.yaw;
+  if (Number.isFinite(d.pitch)) player.pitch = Math.max(-1.5, Math.min(1.5, d.pitch));
+  if (d.fly) { player.flying = true; hud.setFly(true); }
+  if (typeof d.sound === 'boolean') { soundOn = d.sound; hud.setSound(soundOn); }
+}
+
+function saveNow() {
+  if (ignoreSave || !world || !player) return;
+  try {
+    const data = {
+      v: 1,
+      edits: world.serializeEdits(),
+      inv,
+      slot: hud.selected,
+      time: timeOfDay,
+      sky: skyMode,
+      weather: weather ? weather.mode : 'auto',
+      pos: [player.pos.x, player.pos.y, player.pos.z],
+      yaw: player.yaw,
+      pitch: player.pitch,
+      fly: player.flying,
+      sound: soundOn,
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) {
+    console.warn('Save failed', e);
+  }
+  dirtySave = false;
+  saveClock = 0;
+}
+
+function resetWorld() {
+  ignoreSave = true;
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  location.reload();
+}
