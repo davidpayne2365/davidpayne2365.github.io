@@ -6,114 +6,75 @@ import { BLOCKS } from './blocks.js';
 
 const HEIGHT = 64;
 const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
-const MAX_TUFTS = 18000;
-const RADIUS = 20;
+const MAX_TUFTS = 26000;
+const RADIUS = 14;
 
 // 3x3 anchor grid covering the entire 1m x 1m block surface with generous overlap
-const TUFT_OFFSETS = [
-  [0.18, 0.18], [0.50, 0.18], [0.82, 0.18],
-  [0.18, 0.50], [0.50, 0.50], [0.82, 0.50],
-  [0.18, 0.82], [0.50, 0.82], [0.82, 0.82],
-];
+const TUFT_OFFSETS = [];
+for (let gx = 0; gx < 5; gx++) {
+  for (let gz = 0; gz < 5; gz++) {
+    TUFT_OFFSETS.push([0.10 + gx * 0.20, 0.10 + gz * 0.20]);
+  }
+}
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
   return n - Math.floor(n);
 }
 
-// Builds a multi-blade prairie tuft geometry spanning ~0.50m across:
-// 9 spreading carpet & mid blades + 2 feathery foxtail plumes (4 cross wings).
+// Builds a dense 14-blade turf tuft. No seed plumes: every blade is short,
+// very thin and stays green, so the surface reads as a continuous lawn.
 function createPrairieTuftGeometry() {
   const positions = [];
   const normals = [];
   const uvs = [];
-  const bladeInfo = []; // x = isPlume (0 or 1), y = t (0..1), z = bladeIndex
   const indices = [];
-
-  const blades = [
-    // Spreading carpet blades (fan out low and wide to completely blanket the ground)
-    { angle: 0.15, height: 0.26, bend: 0.28, width: 0.080, plume: 0 },
-    { angle: 0.78, height: 0.38, bend: 0.20, width: 0.065, plume: 0 },
-    { angle: 1.45, height: 0.28, bend: 0.29, width: 0.085, plume: 0 },
-    { angle: 2.10, height: 0.48, bend: 0.22, width: 0.060, plume: 0 },
-    { angle: 2.80, height: 0.27, bend: 0.27, width: 0.080, plume: 0 },
-    { angle: 3.50, height: 0.44, bend: 0.21, width: 0.065, plume: 0 },
-    { angle: 4.20, height: 0.30, bend: 0.30, width: 0.085, plume: 0 },
-    { angle: 4.90, height: 0.40, bend: 0.19, width: 0.065, plume: 0 },
-    { angle: 5.65, height: 0.25, bend: 0.26, width: 0.080, plume: 0 },
-  ];
-
-  // 2 feathery seed plumes with 2 cross wings each for a fluffy 3D foxtail volume:
-  const p1Angle = 1.15;
-  const p1 = [
-    { angle: p1Angle, height: 0.72, bend: 0.12, width: 0.085, plume: 1 },
-    { angle: p1Angle + Math.PI * 0.5, height: 0.72, bend: 0.12, width: 0.085, plume: 1 },
-  ];
-  const p2Angle = 3.90;
-  const p2 = [
-    { angle: p2Angle, height: 0.60, bend: 0.14, width: 0.075, plume: 1 },
-    { angle: p2Angle + Math.PI * 0.5, height: 0.60, bend: 0.14, width: 0.075, plume: 1 },
-  ];
-
-  const allBlades = [...blades, ...p1, ...p2];
-  const SEG = 4;
-
-  for (let b = 0; b < allBlades.length; b++) {
-    const blade = allBlades[b];
+  const blades = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i * (Math.PI * 2 / 14);
+    const tall = (i % 6 === 0);
+    const h = tall ? 0.20 + hash(i, 3, 1) * 0.14 : 0.055 + hash(i, 3, 2) * 0.13;
+    blades.push({
+      angle: a + (hash(i, 3, 3) - 0.5) * 0.22,
+      height: h,
+      bend: 0.06 + hash(i, 3, 4) * 0.12,
+      width: 0.009 + hash(i, 3, 5) * 0.010,
+    });
+  }
+  const SEG = 3;
+  for (let b = 0; b < blades.length; b++) {
+    const blade = blades[b];
     const baseIdx = positions.length / 3;
     const cosA = Math.cos(blade.angle);
     const sinA = Math.sin(blade.angle);
     const perpX = -sinA;
     const perpZ = cosA;
-
     for (let s = 0; s <= SEG; s++) {
       const t = s / SEG;
-      let w = blade.width;
-      if (blade.plume) {
-        if (t < 0.50) {
-          w = blade.width * 0.30; // slender stalk
-        } else {
-          // Feathery seed head swelling
-          const pt = (t - 0.50) / 0.50;
-          w = blade.width * (0.35 + Math.sin(pt * Math.PI) * 1.55);
-        }
-      } else {
-        w = blade.width * Math.pow(1.0 - t, 0.65);
-      }
-
+      const w = blade.width * Math.pow(1.0 - t, 0.7);
       const r = blade.bend * Math.pow(t, 1.35);
       const cx = cosA * r;
       const cz = sinA * r;
       const cy = t * blade.height;
-
-      // Left vertex
       positions.push(cx - perpX * (w * 0.5), cy, cz - perpZ * (w * 0.5));
-      normals.push(-perpZ * 0.35, 0.45, perpX * 0.35);
+      normals.push(-perpZ * 0.35, 0.6, perpX * 0.35);
       uvs.push(0, t);
-      bladeInfo.push(blade.plume, t, b);
-
-      // Right vertex
       positions.push(cx + perpX * (w * 0.5), cy, cz + perpZ * (w * 0.5));
-      normals.push(perpZ * 0.35, 0.45, -perpX * 0.35);
+      normals.push(perpZ * 0.35, 0.6, -perpX * 0.35);
       uvs.push(1, t);
-      bladeInfo.push(blade.plume, t, b);
     }
-
     for (let s = 0; s < SEG; s++) {
       const i0 = baseIdx + s * 2;
       const i1 = i0 + 1;
       const i2 = baseIdx + (s + 1) * 2;
       const i3 = i2 + 1;
-      indices.push(i0, i1, i2);
-      indices.push(i1, i3, i2);
+      indices.push(i0, i1, i2, i1, i3, i2);
     }
   }
-
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setAttribute('aBladeInfo', new THREE.Float32BufferAttribute(bladeInfo, 3));
   g.setIndex(indices);
   g.computeBoundingSphere();
   g.computeBoundingBox();
@@ -152,20 +113,17 @@ export class GrassField {
         uFogFar: { value: 96 },
       },
       vertexShader: /* glsl */`
-attribute vec3 aBladeInfo;
 attribute float aPhase;
 attribute vec3 aTint;
 varying vec3 vTint;
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vH;
-varying float vPlume;
 varying float vFog;
 uniform float uTime;
 void main() {
   vec3 pos = position;
-  float h = aBladeInfo.y;
-  float isPlume = aBladeInfo.x;
+  float h = uv.y;
   vec3 base = instanceMatrix[3].xyz;
 
   // Rolling prairie wind waves traveling across the world
@@ -173,20 +131,19 @@ void main() {
   float wave2 = cos(uTime * 1.25 - base.x * 0.20 + base.z * 0.30);
   float gust = 0.55 + 0.45 * sin(uTime * 0.65 + base.x * 0.04 - base.z * 0.035);
 
-  float flex = pow(h, isPlume > 0.5 ? 2.0 : 1.6);
-  float flutter = sin(uTime * 5.8 + aPhase * 4.0 + base.x * 1.5) * 0.025 * h;
+  float flex = pow(h, 1.5);
+  float flutter = sin(uTime * 5.8 + aPhase * 4.0 + base.x * 1.5) * 0.020 * h;
 
-  float swayX = (wave1 * 0.085 + wave2 * 0.04 + flutter) * gust;
-  float swayZ = (wave1 * 0.04 + wave2 * 0.085) * gust;
+  float swayX = (wave1 * 0.065 + wave2 * 0.030 + flutter) * gust;
+  float swayZ = (wave1 * 0.030 + wave2 * 0.065) * gust;
 
   pos.x += swayX * flex;
   pos.z += swayZ * flex;
-  pos.y -= abs(swayX + swayZ) * 0.14 * flex;
+  pos.y -= abs(swayX + swayZ) * 0.12 * flex;
 
   vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
   vWorld = wp.xyz;
   vH = h;
-  vPlume = isPlume;
   vTint = aTint;
 
   mat3 mRot = mat3(modelMatrix) * mat3(instanceMatrix);
@@ -203,7 +160,6 @@ varying vec3 vTint;
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vH;
-varying float vPlume;
 varying float vFog;
 
 vec3 aces(vec3 x) {
@@ -211,15 +167,13 @@ vec3 aces(vec3 x) {
 }
 
 void main() {
-  vec3 rootCol = vTint * vec3(0.32, 0.42, 0.22);
-  vec3 midCol = vTint * vec3(0.95, 1.05, 0.88);
-  vec3 tipCol = vPlume > 0.5
-    ? vec3(0.96, 0.84, 0.52)
-    : mix(vTint * 1.25, vec3(0.96, 0.90, 0.44), 0.65);
+  vec3 rootCol = vTint * vec3(0.26, 0.38, 0.18);
+  vec3 midCol = vTint * vec3(0.92, 1.00, 0.84);
+  vec3 tipCol = vTint * (1.08 + 0.14 * vH);
 
-  vec3 col = vH < 0.35
-    ? mix(rootCol, midCol, vH / 0.35)
-    : mix(midCol, tipCol, (vH - 0.35) / 0.65);
+  vec3 col = vH < 0.30
+    ? mix(rootCol, midCol, vH / 0.30)
+    : mix(midCol, tipCol, (vH - 0.30) / 0.70);
 
   // Fuzzy micro-grain texture simulating millions of tiny hairs catching light
   float grain = fract(sin(dot(vWorld.xyz * 45.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -230,15 +184,15 @@ void main() {
   vec3 viewDir = normalize(cameraPosition - vWorld);
 
   // Subsurface transmission: sunlight glowing through fuzzy blades
-  float sss = pow(clamp(dot(viewDir, -uSunDir), 0.0, 1.0), 2.8) * (vPlume > 0.5 ? 0.75 : 0.45);
+  float sss = pow(clamp(dot(viewDir, -uSunDir), 0.0, 1.0), 2.8) * 0.32;
 
   // Velvet rim lighting on blade edges
-  float rim = pow(1.0 - clamp(abs(dot(n, viewDir)), 0.0, 1.0), 3.0) * 0.30;
+  float rim = pow(1.0 - clamp(abs(dot(n, viewDir)), 0.0, 1.0), 3.0) * 0.16;
 
   vec3 direct = uSunColor * (ndl * 0.85 + sss * 0.65);
   vec3 ambient = uAmbColor * (0.70 + 0.30 * vH);
 
-  col *= (direct + ambient + vec3(rim));
+  col *= (direct + ambient) + vTint * rim;
 
   float fog = smoothstep(uFogNear, uFogFar, vFog);
   col = mix(col, uFogColor, fog);
@@ -284,9 +238,9 @@ void main() {
     const matrixArray = this.mesh.instanceMatrix.array;
 
     const palettes = [
-      [0.25, 0.45, 0.15], [0.31, 0.52, 0.18], [0.38, 0.57, 0.20],
-      [0.34, 0.48, 0.17], [0.48, 0.53, 0.22], [0.27, 0.41, 0.14],
-      [0.42, 0.58, 0.22], [0.36, 0.50, 0.16],
+      [0.20, 0.38, 0.12], [0.24, 0.44, 0.14], [0.28, 0.48, 0.16],
+      [0.22, 0.41, 0.13], [0.31, 0.50, 0.18], [0.26, 0.45, 0.15],
+      [0.34, 0.52, 0.19], [0.29, 0.47, 0.16],
     ];
 
     for (let x = x0; x <= x1 && n < MAX_TUFTS; x++) {
@@ -297,7 +251,7 @@ void main() {
         const top = this.topAt(x, z, pos.y);
         if (top < 0) continue;
 
-        // 9 overlapping tufts distributed across a 3x3 jittered grid to cover the full block top
+        // 25 overlapping tufts across a 5x5 jittered grid cover the full block top
         for (let k = 0; k < TUFT_OFFSETS.length && n < MAX_TUFTS; k++) {
           const off = TUFT_OFFSETS[k];
           const h1 = hash(x, z, k * 5 + 1);
