@@ -6,39 +6,44 @@ import { BLOCKS } from './blocks.js';
 
 const HEIGHT = 64;
 const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
-const MAX_TUFTS = 26000;
-const RADIUS = 14;
+const MAX_TUFTS = 32000;
+const RADIUS = 18;
 
 // 3x3 anchor grid covering the entire 1m x 1m block surface with generous overlap
-const TUFT_OFFSETS = [];
-for (let gx = 0; gx < 5; gx++) {
-  for (let gz = 0; gz < 5; gz++) {
-    TUFT_OFFSETS.push([0.10 + gx * 0.20, 0.10 + gz * 0.20]);
+function gridOffsets(n) {
+  const out = [];
+  for (let x = 0; x < n; x++) {
+    for (let z = 0; z < n; z++) {
+      out.push([(x + 0.5) / n, (z + 0.5) / n]);
+    }
   }
+  return out;
 }
+const OFFSETS_NEAR = gridOffsets(10);
+const OFFSETS_MID = gridOffsets(4);
+const OFFSETS_FAR = gridOffsets(2);
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
   return n - Math.floor(n);
 }
 
-// Builds a dense 14-blade turf tuft. No seed plumes: every blade is short,
-// very thin and stays green, so the surface reads as a continuous lawn.
+// Builds a dense short turf tuft: 8 thin green blades. The field layers these
+// at three LOD densities so the ground reads as continuous grass, not clumps.
 function createPrairieTuftGeometry() {
   const positions = [];
   const normals = [];
   const uvs = [];
   const indices = [];
   const blades = [];
-  for (let i = 0; i < 14; i++) {
-    const a = i * (Math.PI * 2 / 14);
-    const tall = (i % 6 === 0);
-    const h = tall ? 0.20 + hash(i, 3, 1) * 0.14 : 0.055 + hash(i, 3, 2) * 0.13;
+  for (let i = 0; i < 8; i++) {
+    const a = i * (Math.PI * 2 / 8);
+    const h = 0.035 + hash(i, 7, 1) * 0.16;
     blades.push({
-      angle: a + (hash(i, 3, 3) - 0.5) * 0.22,
+      angle: a + (hash(i, 7, 2) - 0.5) * 0.30,
       height: h,
-      bend: 0.06 + hash(i, 3, 4) * 0.12,
-      width: 0.009 + hash(i, 3, 5) * 0.010,
+      bend: 0.04 + hash(i, 7, 3) * 0.10,
+      width: 0.006 + hash(i, 7, 4) * 0.008,
     });
   }
   const SEG = 3;
@@ -49,8 +54,8 @@ function createPrairieTuftGeometry() {
     const sinA = Math.sin(blade.angle);
     const perpX = -sinA;
     const perpZ = cosA;
-    for (let s = 0; s <= SEG; s++) {
-      const t = s / SEG;
+    for (let s2 = 0; s2 <= SEG; s2++) {
+      const t = s2 / SEG;
       const w = blade.width * Math.pow(1.0 - t, 0.7);
       const r = blade.bend * Math.pow(t, 1.35);
       const cx = cosA * r;
@@ -63,10 +68,10 @@ function createPrairieTuftGeometry() {
       normals.push(perpZ * 0.35, 0.6, -perpX * 0.35);
       uvs.push(1, t);
     }
-    for (let s = 0; s < SEG; s++) {
-      const i0 = baseIdx + s * 2;
+    for (let s2 = 0; s2 < SEG; s2++) {
+      const i0 = baseIdx + s2 * 2;
       const i1 = i0 + 1;
-      const i2 = baseIdx + (s + 1) * 2;
+      const i2 = baseIdx + (s2 + 1) * 2;
       const i3 = i2 + 1;
       indices.push(i0, i1, i2, i1, i3, i2);
     }
@@ -238,9 +243,9 @@ void main() {
     const matrixArray = this.mesh.instanceMatrix.array;
 
     const palettes = [
-      [0.20, 0.38, 0.12], [0.24, 0.44, 0.14], [0.28, 0.48, 0.16],
-      [0.22, 0.41, 0.13], [0.31, 0.50, 0.18], [0.26, 0.45, 0.15],
-      [0.34, 0.52, 0.19], [0.29, 0.47, 0.16],
+      [0.20, 0.39, 0.12], [0.24, 0.45, 0.14], [0.28, 0.49, 0.16],
+      [0.22, 0.42, 0.13], [0.32, 0.51, 0.18], [0.26, 0.46, 0.15],
+      [0.35, 0.53, 0.19], [0.29, 0.48, 0.16],
     ];
 
     for (let x = x0; x <= x1 && n < MAX_TUFTS; x++) {
@@ -251,24 +256,26 @@ void main() {
         const top = this.topAt(x, z, pos.y);
         if (top < 0) continue;
 
-        // 25 overlapping tufts across a 5x5 jittered grid cover the full block top
-        for (let k = 0; k < TUFT_OFFSETS.length && n < MAX_TUFTS; k++) {
-          const off = TUFT_OFFSETS[k];
+        const ddx = x + 0.5 - pos.x;
+        const ddz = z + 0.5 - pos.z;
+        const d2 = ddx * ddx + ddz * ddz;
+        const offsets = d2 < 49 ? OFFSETS_NEAR : d2 < 169 ? OFFSETS_MID : OFFSETS_FAR;
+        for (let k = 0; k < offsets.length && n < MAX_TUFTS; k++) {
+          const off = offsets[k];
           const h1 = hash(x, z, k * 5 + 1);
           const h2 = hash(x, z, k * 5 + 2);
-          const jx = (h1 - 0.5) * 0.10;
-          const jz = (h2 - 0.5) * 0.10;
+          const jx = (h1 - 0.5) * 0.08;
+          const jz = (h2 - 0.5) * 0.08;
 
-          // Sink roots 2cm into soil to prevent any floating gap
-          this.p.set(x + off[0] + jx, top - 0.02, z + off[1] + jz);
+          this.p.set(x + off[0] + jx, top - 0.025, z + off[1] + jz);
 
           const yaw = hash(x, z, k * 5 + 3) * Math.PI * 2;
           this.q.setFromAxisAngle(this.up, yaw);
 
           const rH = hash(x, z, k * 5 + 4);
-          let hScale = 0.78 + rH * 0.42;
-          if (rH > 0.88) hScale = 1.30; // Occasional taller prairie rise
-          const wScale = 0.85 + hash(x, z, k * 5 + 5) * 0.30;
+          let hScale = 0.75 + rH * 0.45;
+          if (rH > 0.93) hScale = 1.15;
+          const wScale = 0.8 + hash(x, z, k * 5 + 5) * 0.35;
           this.s.set(wScale, hScale, wScale);
 
           this.matrix.compose(this.p, this.q, this.s);
