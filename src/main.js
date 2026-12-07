@@ -257,6 +257,9 @@ async function boot() {
     initOccupancy();
     buildGlowField(worldDef.glowPoints || []);
     player = new Player(world);
+    if (worldId === "evansville") {
+      import("./citymap.js").then((m) => m.install({ getPos: () => player.pos }));
+    }
     player.spawn.set(worldDef.spawn[0], worldDef.spawn[1], worldDef.spawn[2]);
     player.pos.copy(player.spawn);
     player.autoStep = autoStepSetting;
