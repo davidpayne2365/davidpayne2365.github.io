@@ -282,7 +282,7 @@ BLOCKS.push(
   { id: 155, key: 'water_azure', name: 'Azure Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#2d9cdb', solid: false, water: true, waterTint: [0.10, 0.50, 0.92], palette: true, category: 'Water' },
   { id: 156, key: 'water_turquoise', name: 'Turquoise Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#22c7b8', solid: false, water: true, waterTint: [0.04, 0.74, 0.70], palette: true, category: 'Water' },
   { id: 157, key: 'water_deep', name: 'Deep Blue Water', icon: 'blue_floor_tiles_01', hardness: BREAK_TIME, layers: [CRYSTAL_LAYER, CRYSTAL_LAYER, CRYSTAL_LAYER], color: '#185c9e', solid: false, water: true, waterTint: [0.03, 0.22, 0.55], palette: true, category: 'Water' },
-  { id: 158, key: 'torch', name: 'Torch', icon: 'wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, glowLayer: YELLOW_LAYER, glow: 2.6, color: '#ffb45a', solid: false, palette: true, category: 'Objects', shape: 'torch', glowColor: [1.0, 0.42, 0.08], light: true, lightLevel: 14, lightColor: [1.0, 0.55, 0.18], lightRange: 10, lightStrength: 1.25 },
+  { id: 158, key: 'torch', name: 'Torch', icon: 'wood_planks', hardness: BREAK_TIME, layers: [DARK_WOOD_LAYER, DARK_WOOD_LAYER, DARK_WOOD_LAYER], accentLayer: OAK_LAYER, trimLayer: METAL_LAYER, color: '#7a4a24', solid: false, palette: false, category: 'Objects', shape: 'torch' },
 );
 
 export const LEAVES = 11;
