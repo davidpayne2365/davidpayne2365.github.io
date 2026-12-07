@@ -38,6 +38,7 @@ function chooseWorld() {
 }
 const worldId = chooseWorld();
 const worldDef = getWorld(worldId);
+await worldDef.prepare?.();   // city worlds load their atlas before World is built
 const saveKey = worldDef.saveKey;
 let autoStepSetting = true;
 try { autoStepSetting = localStorage.getItem('skyforge.autostep') !== 'off'; } catch { /* ignore */ }
