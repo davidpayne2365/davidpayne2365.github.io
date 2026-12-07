@@ -3,6 +3,7 @@
 import { BLOCKS, BEDROCK, LEAVES, WATER } from './blocks.js';
 import { CHUNK, HEIGHT, SPAWN, defaultId } from './world.js';
 import { buildShowcase, applyShowcase } from './showcase.js';
+import { EvansvilleGenerator } from './evansville.js';
 
 const ID = Object.fromEntries(BLOCKS.map((b) => [b.key, b.id]));
 const { grass: GRASS, dirt: DIRT, stone: STONE, sand: SAND, snow: SNOW, planks: PLANKS, gravel: GRAVEL } = ID;
@@ -471,11 +472,12 @@ class ValleyGenerator {
   }
 }
 
-let flatGen = null, valleyGen = null;
+let flatGen = null, valleyGen = null, cityGen = null;
 
-export function hasWorld(id) { return id === 'flat' || id === 'valley'; }
+export function hasWorld(id) { return id === 'flat' || id === 'valley' || id === 'evansville'; }
 
 export function getWorld(id) {
   if (id === 'valley') return valleyGen || (valleyGen = new ValleyGenerator());
+  if (id === 'evansville') return cityGen || (cityGen = new EvansvilleGenerator());
   return flatGen || (flatGen = new FlatGenerator());
 }
