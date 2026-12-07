@@ -6,8 +6,8 @@ import { BLOCKS } from './blocks.js';
 
 const HEIGHT = 64;
 const GRASS = BLOCKS.find((b) => b.key === 'grass')?.id ?? 1;
-const MAX_TUFTS = 32000;
-const RADIUS = 18;
+const MAX_TUFTS = 90000;
+const RADIUS = 54;
 
 // 3x3 anchor grid covering the entire 1m x 1m block surface with generous overlap
 function gridOffsets(n) {
@@ -20,8 +20,10 @@ function gridOffsets(n) {
   return out;
 }
 const OFFSETS_NEAR = gridOffsets(10);
-const OFFSETS_MID = gridOffsets(4);
+const OFFSETS_MID = gridOffsets(6);
+const OFFSETS_WIDE = gridOffsets(4);
 const OFFSETS_FAR = gridOffsets(2);
+const OFFSETS_EDGE = gridOffsets(1);
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -259,7 +261,11 @@ void main() {
         const ddx = x + 0.5 - pos.x;
         const ddz = z + 0.5 - pos.z;
         const d2 = ddx * ddx + ddz * ddz;
-        const offsets = d2 < 49 ? OFFSETS_NEAR : d2 < 169 ? OFFSETS_MID : OFFSETS_FAR;
+        const offsets = d2 < 49 ? OFFSETS_NEAR
+          : d2 < 225 ? OFFSETS_MID
+          : d2 < 784 ? OFFSETS_WIDE
+          : d2 < 1600 ? OFFSETS_FAR
+          : OFFSETS_EDGE;
         for (let k = 0; k < offsets.length && n < MAX_TUFTS; k++) {
           const off = offsets[k];
           const h1 = hash(x, z, k * 5 + 1);
@@ -306,7 +312,7 @@ void main() {
   }
 
   update(pos, dt = 0, force = false) {
-    if (!force && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 2.5) return;
+    if (!force && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 3.5) return;
     this.last.copy(pos);
     this.rebuild(pos);
   }
