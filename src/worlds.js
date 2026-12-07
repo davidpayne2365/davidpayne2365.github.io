@@ -30,8 +30,6 @@ class FlatGenerator {
     }
     applyShowcase(this.showcase, cx, cz, data);
   }
-  heightAt() { return SPAWN.y - 1; }
-
   blockAt(x, y, z) {
     const s = this.showcase?.blocks.get(x + ',' + y + ',' + z);
     return s !== undefined ? s : defaultId(y);

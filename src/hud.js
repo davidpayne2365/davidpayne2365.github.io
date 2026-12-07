@@ -20,7 +20,6 @@ export class HUD {
     this.fogDistance = 120;
     this.ghostOn = true;
     this.rayTraceOn = true;
-    this.grassOn = true;
     this.flyOn = false;
     this.soundOn = true;
     this.resetArmed = false;
@@ -65,7 +64,6 @@ export class HUD {
       autoStepBtn: document.getElementById('autoStepBtn'),
       ghostBtn: document.getElementById('ghostBtn'),
       rayTraceBtn: document.getElementById('rayTraceBtn'),
-      grassBtn: document.getElementById('grassBtn'),
       fps: document.getElementById('fps'),
       fogRange: document.getElementById('fogRange'),
       fogValue: document.getElementById('fogValue'),
@@ -623,11 +621,6 @@ export class HUD {
       this.el.rayTraceBtn.setAttribute('aria-pressed', String(this.rayTraceOn));
       this.o.onRayTrace?.(this.rayTraceOn);
     });
-    this.el.grassBtn.addEventListener('click', () => {
-      this.grassOn = !this.grassOn;
-      this.el.grassBtn.setAttribute('aria-pressed', String(this.grassOn));
-      this.o.onGrass?.(this.grassOn);
-    });
     this.el.fogRange.addEventListener('input', () => {
       const v = Number(this.el.fogRange.value);
       this.fogDistance = v;
@@ -715,11 +708,6 @@ export class HUD {
   setRayTrace(on) {
     this.rayTraceOn = on;
     this.el.rayTraceBtn.setAttribute('aria-pressed', String(on));
-  }
-
-  setGrass(on) {
-    this.grassOn = on;
-    this.el.grassBtn.setAttribute('aria-pressed', String(on));
   }
 
   setFps(v) {
